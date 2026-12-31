@@ -8,49 +8,56 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: build-${{ github.ref }}
-  cancel-in-progress: true
+env:
+  DROPPYKIT_VERSION: v1.36.3
 
+# DroppyKit uses SwiftUI from the macOS 27 SDK, so Xcode 26 cannot build it.
 jobs:
   build:
-    runs-on: macos-26
-    timeout-minutes: 45
-    env:
-      DROPPYKIT_VERSION: v1.36.3
+    runs-on: xcode-27
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-
       - name: Get DroppyKit
         run: |
-          git clone --quiet --depth 1 --branch "$DROPPYKIT_VERSION" \
-            https://gitlab.com/droppyformac1/droppykit.git "$RUNNER_TEMP/droppykit"
+          git clone -q --depth 1 --branch "$DROPPYKIT_VERSION" https://gitlab.com/droppyformac1/droppykit.git "$RUNNER_TEMP/droppykit"
           echo "$RUNNER_TEMP/droppykit/Scripts" >> "$GITHUB_PATH"
-          xcodebuild -version
-          swift --version
-
       - name: Build
         working-directory: hatch
         run: droppykit build
-
       - name: Validate
         working-directory: hatch
         run: droppykit validate
-
       - name: Lint for submission
         working-directory: hatch
         run: droppykit lint --submit
+      - name: Pack the droplet
+        run: ditto -c -k --keepParent hatch/.build/Hatch.droplet Hatch.droplet.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: droplet
+          path: Hatch.droplet.zip
 
-      # Draws the shelf widget, the browser and the settings without a window.
+  preview:
+    runs-on: xcode-27
+    timeout-minutes: 30
+    strategy:
+      matrix:
+        sites: [none, samples]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get DroppyKit
+        run: |
+          git clone -q --depth 1 --branch "$DROPPYKIT_VERSION" https://gitlab.com/droppyformac1/droppykit.git "$RUNNER_TEMP/droppykit"
+          echo "$RUNNER_TEMP/droppykit/Scripts" >> "$GITHUB_PATH"
+      - name: Add sample sites
+        if: matrix.sites == 'samples'
+        run: python3 .github/preview.py
       - name: Render the surfaces
         working-directory: hatch
-        run: droppykit run -- --shots shots --report shots/report.json
-
+        run: droppykit run -- --shots shots --shot-height 1500 --report shots/report.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: hatch
-          path: |
-            hatch/shots
-            hatch/.build/**/*.droplet
-          if-no-files-found: ignore
+          name: shots-${{ matrix.sites }}
+          path: hatch/shots

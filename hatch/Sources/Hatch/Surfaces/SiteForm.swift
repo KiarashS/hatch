@@ -38,10 +38,12 @@ struct SiteForm: View {
     var body: some View {
         VStack(alignment: .leading, spacing: DroppySpacing.md) {
             TextField("Address", text: $address, prompt: Text("example.com"))
+                .labelsHidden()
                 .dropletGlassTextField()
                 .focused($isAddressFocused)
                 .onSubmit(save)
             TextField("Name", text: $name, prompt: Text(verbatim: url.map(SiteAddress.suggestedName) ?? "Name"))
+                .labelsHidden()
                 .dropletGlassTextField()
                 .onSubmit(save)
 

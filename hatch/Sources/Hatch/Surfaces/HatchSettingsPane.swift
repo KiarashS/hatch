@@ -137,6 +137,7 @@ struct HatchSettingsPane: View {
                 }
                 DropletControlRow(title: "New profile", infoTip: "Keeps its own logins, so one site can hold two accounts.") {
                     TextField("Name", text: $newProfile, prompt: Text("Name"))
+                        .labelsHidden()
                         .dropletGlassTextField()
                         .onSubmit(addProfile)
                     Button("Add", action: addProfile)
