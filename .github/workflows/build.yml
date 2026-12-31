@@ -61,3 +61,25 @@ jobs:
         with:
           name: shots-${{ matrix.sites }}
           path: hatch/shots
+
+  pages:
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get DroppyKit
+        run: |
+          git clone -q --depth 1 --branch "$DROPPYKIT_VERSION" https://gitlab.com/droppyformac1/droppykit.git "$RUNNER_TEMP/droppykit"
+          echo "$RUNNER_TEMP/droppykit/Scripts" >> "$GITHUB_PATH"
+      - name: Load real pages
+        working-directory: hatch
+        env:
+          PAGE_PICTURE: ${{ github.workspace }}/page.png
+        run: |
+          cp ../.github/pages/HatchHarness.swift Sources/HatchHarness/HatchHarness.swift
+          droppykit run -- --report unused.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: page
+          path: page.png
