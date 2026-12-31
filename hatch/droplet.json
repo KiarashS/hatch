@@ -1,0 +1,46 @@
+{
+  "id": "hatch",
+  "name": "Hatch",
+  "version": "1.0.0",
+  "summary": "Your web apps, one move away in the notch",
+  "description": "Hatch keeps the web apps you use all day beside your work: chat, mail, notes, music, an AI assistant. Click a site on the shelf or press your shortcut and it opens in the notch, where you left it.\n\nSites open in their phone layout or the desktop one, each with its own zoom. Profiles keep logins apart, so one site can hold two accounts. Hidden sites go to sleep to free memory, unless you tell one to stay loaded so its unread count keeps up. Links to other sites open in your own browser.",
+  "category": "Productivity",
+  "kit": {
+    "abi": 1,
+    "minAPI": "1.35.0"
+  },
+  "minAppVersion": "17.0.0",
+  "capabilities": [
+    "network-client",
+    "expanded-surface",
+    "global-shortcuts"
+  ],
+  "capabilityReasons": {
+    "network-client": "Loads the sites you add. Nothing else is contacted.",
+    "expanded-surface": "Shows a site in the notch when you open one.",
+    "global-shortcuts": "Shows or hides Hatch with a shortcut you choose. None is set at first."
+  },
+  "surfaces": [
+    "shelf-widget",
+    "expanded-surface",
+    "settings-pane"
+  ],
+  "icon": "Hatch.icon",
+  "creator": {
+    "name": "Kiarash Soleimanzadeh",
+    "kind": "community",
+    "avatar": "Creator.png",
+    "gitlab": "Kiarash"
+  },
+  "source": {
+    "repository": "https://gitlab.com/droppyformac1/droplets/-/tree/main/droplets/hatch",
+    "license": "MIT"
+  },
+  "screenshots": [],
+  "keywords": [
+    "browser",
+    "web apps",
+    "sites",
+    "chat"
+  ]
+}
