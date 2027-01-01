@@ -10,7 +10,7 @@ d = json.load(open("hatch/droplet.json"))
 d["capabilities"] += ["shelf-write", "shelf-read"]
 d["capabilityReasons"].update({"shelf-write": "Test.", "shelf-read": "Test."})
 json.dump(d, open("hatch/droplet.json", "w"), indent=2)
-if sys.argv[1] != "anchor": ed("HatchDroplet.swift", [("""                    header: .standard
+if sys.argv[1] == "focus": ed("HatchDroplet.swift", [("""                    header: .standard
                 ),
                 searchKeywords""", """                    header: .standard
                 ),
@@ -79,26 +79,3 @@ func hatchDebug(_ text: String) {
 ("    func empty() {\n", "    func empty() {\n        hatchDebug(\"empty \\(ObjectIdentifier(self).hashValue) had=\\(page != nil) window=\\(window != nil)\")\n"),
 ])
 
-if "anchor" in sys.argv[1]:
-    ed("Browser/BrowserView.swift", [("""                SitePageView(page: page)
-                    .id(ObjectIdentifier(page))
-""", """                Color.clear.onDropletKeyPress { _ in .ignored }.disabled(true)
-                SitePageView(page: page)
-                    .id(ObjectIdentifier(page))
-""")])
-if sys.argv[1] == "reveal":
-    ed("HatchDroplet.swift", [("""        return model.isOnScreen || present(with: host)
-""", """        if model.isOnScreen { return true }
-        if host.shelf.isExpanded, host.shelf.soloWidgetID == Self.widgetID { return present(with: host) }
-        guard host.shelf.open(revealing: Self.widgetID) else { return false }
-        Task { [weak self] in
-            for i in 0..<30 {
-                try? await Task.sleep(for: .milliseconds(50))
-                guard let self, let host = self.host, !self.model.isOnScreen else { return }
-                if host.shelf.requestKeyboardFocus() || i == 29 {
-                    hatchDebug("keyboard after \\(i) tries"); _ = self.present(with: host); return
-                }
-            }
-        }
-        return true
-""")])

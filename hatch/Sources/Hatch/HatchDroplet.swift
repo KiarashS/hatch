@@ -129,7 +129,7 @@ extension HatchDroplet: ExpandedSurfaceHosting, ExpandedSurfaceProviding {
                 // and a sideways swipe goes back in it. A click outside still
                 // closes it, unless the user pinned it.
                 suppresses: model.settings.staysOpen ? Self.chrome.union(.outsideClickDismissal) : Self.chrome,
-                header: ShelfWidgetHeaderTraits(besideExtent: 150)
+                header: ShelfWidgetHeaderTraits(besideExtent: 190)
             )
         ]
     }

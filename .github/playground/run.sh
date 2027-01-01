@@ -9,8 +9,8 @@ n=0; shot() { n=$((n+1)); screencapture -x "$O/$n-$1.png"; }
 say() { osascript -e "tell application \"System Events\" to keystroke \"$1\"" 2>&1; }
 I=/tmp/input; read W HH < <($I size); C=$((W/2))
 open -a "$APP"; sleep 10
-B="$C 200"; OUT="900 600"; PIN="213 423"
-step "click the tile"; open "$U/show"; sleep 1; $I move $C 60; sleep 2; shot shelf; $I click $C 85; sleep 5; shot page
+B="$C 200"; OUT="900 600"; PIN="782 43"; $I click 600 200; $I key 13 cmd; sleep 1; $I move $C 60; sleep 1; shot desk
+step "click the tile"; open "$U/show"; sleep 2; shot shelf; $I click $C 85; sleep 5; shot page
 step "type, no click"; $I type "zero"; sleep 1
 step "click box"; $I click $B; sleep 1; $I type "onex"; $I key 51; sleep 1; $I type "y"; sleep 1
 step "copy and paste"; $I key 0 cmd; $I key 8 cmd; $I key 124; $I key 9 cmd; sleep 1; shot pasted
