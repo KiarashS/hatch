@@ -2,7 +2,7 @@
 
 Hatch keeps the web apps you use all day (chat, mail, notes, music, an AI
 assistant) one click or one shortcut away. A site opens in the notch where you
-left it, and goes when you click outside.
+left it, and goes when you click outside, unless you pin it.
 
 A Droplet for [Droppy](https://getdroppy.app), built with
 [DroppyKit](https://getdroppy.app/docs/droppykit).
@@ -14,6 +14,9 @@ A Droplet for [Droppy](https://getdroppy.app), built with
 - In the notch you get the page, your sites down the side, and back and reload
   in the header. The options button has the rest: zoom, open in your browser,
   edit, remove.
+- The pin in the header keeps a site open while you work in another app. When you
+  click elsewhere the notch closes for a moment and the site comes back. Close it
+  with its close button, your shortcut or a click on the notch.
 - Each site asks for its phone layout or its desktop one, and remembers its zoom.
 - Profiles keep logins apart, so one site can hold two accounts.
 - A hidden site goes to sleep after 15 minutes and comes back where it was. It
@@ -30,9 +33,10 @@ A Droplet for [Droppy](https://getdroppy.app), built with
 2. Press Add a site and type an address. Open once shows a page without saving it.
 3. Set a shortcut in Droppy's Settings, under Shortcuts. None is set at first.
 
-While a page has the keyboard: Command-1 to Command-9 pick a site, Command-R
-reloads, Command-[ and Command-] go back and forward, Command with plus, minus
-or 0 changes the zoom, and Command-W closes Hatch.
+Click in a page to type in it. While a page has the keyboard, Command-1 to
+Command-9 pick a site, Command-R reloads, Command-[ and Command-] go back and
+forward, Command with plus, minus or 0 changes the zoom, and Command-W closes
+Hatch.
 
 These links work from other apps and scripts:
 
@@ -43,7 +47,8 @@ These links work from other apps and scripts:
 ## Settings
 
 - Sites: add, edit, reorder and remove them, and export or import the list.
-- Opening: the shortcut, and the size in the notch.
+- Opening: the shortcut, the size in the notch, and whether a site stays open
+  when you click elsewhere.
 - Browsing: when hidden sites sleep, where new windows open, blocking common
   trackers, and whether AI apps may read the open page.
 - Profiles: add one, clear its logins and data, or remove it.
@@ -51,6 +56,7 @@ These links work from other apps and scripts:
 ## What it does not do
 
 - Browser extensions do not run in it, and passkeys may not work.
+- Droppy keeps Command-A for itself, so it does not select the text in a page.
 - Sites cannot use the camera or the microphone, so join calls in
   your browser.
 - Some sites refuse to sign you in outside a full browser.
@@ -69,7 +75,9 @@ from Safari. Removing Hatch erases them. The exported file holds names and
 addresses, no logins.
 
 `network-client` loads your sites, `expanded-surface` shows them in the notch,
-and `global-shortcuts` is for the shortcut you choose.
+and `global-shortcuts` is for the shortcut you choose. When the notch closes on a
+pinned site, Hatch checks whether you had just clicked, and where the pointer is,
+to decide if the site should come back.
 
 ## License
 

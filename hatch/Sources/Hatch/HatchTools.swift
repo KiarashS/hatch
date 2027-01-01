@@ -97,6 +97,7 @@ extension HatchDroplet: MCPToolProviding {
 extension HatchDroplet: DropletURLHandling {
     /// `toggle`, `site?name=Mail` and `open?url=https://example.com`.
     public func handle(_ request: DropletURLRequest) {
+        linkArrived()
         switch request.path {
         case "toggle":
             toggle()

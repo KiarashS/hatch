@@ -21,6 +21,37 @@ final class SiteWebView: WKWebView {
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
+    /// A click in a page means the user wants to type there as well.
+    override var needsPanelToBecomeKey: Bool { true }
+
+    private struct Mount { weak var container: PageContainer? }
+    /// Oldest first.
+    private var mounts: [Mount] = []
+
+    fileprivate func addContainer(_ container: PageContainer) {
+        if !mounts.contains(where: { $0.container === container }) { mounts.append(Mount(container: container)) }
+        settle()
+    }
+
+    fileprivate func removeContainer(_ container: PageContainer) {
+        mounts.removeAll { $0.container === container || $0.container == nil }
+        if superview === container { removeFromSuperview() }
+        settle()
+    }
+
+    /// Takes the page off screen for good.
+    func leaveScreen() {
+        mounts.removeAll()
+        removeFromSuperview()
+    }
+
+    /// Moves the page to the newest container on screen, if it is not there.
+    fileprivate func settle() {
+        guard let home = mounts.last(where: { $0.container?.window != nil })?.container ?? mounts.last?.container,
+              superview !== home else { return }
+        home.mount(self)
+    }
+
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         guard event.type == .keyDown, let key = event.charactersIgnoringModifiers?.lowercased() else {
             return super.performKeyEquivalent(with: event)
@@ -89,32 +120,45 @@ struct SitePageView: NSViewRepresentable {
     static func dismantleNSView(_ container: PageContainer, coordinator: ()) { container.empty() }
 }
 
+/// Shows a page for as long as it is on screen.
+///
+/// Droppy can draw the surface twice while the notch opens, and a page can only
+/// be in one place. The newest container in a window has it, and the page moves
+/// on to the next one when that container goes.
 final class PageContainer: NSView {
+    private weak var page: SiteWebView?
+
     func show(_ page: SiteWebView) {
         // The notch is always dark, but a page follows the system.
         page.appearance = NSApp.effectiveAppearance
-        guard page.superview !== self else { return }
-        empty()
-        page.frame = bounds
-        page.autoresizingMask = [.width, .height]
-        addSubview(page)
-        focusPage()
+        if self.page !== page { empty() }
+        self.page = page
+        page.addContainer(self)
     }
 
-    /// Lets go of whatever is still here. A page another mount took is not.
     func empty() {
-        for view in subviews { view.removeFromSuperview() }
+        guard let page else { return }
+        self.page = nil
+        page.removeContainer(self)
     }
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
-        focusPage()
+        // Not now: AppKit is still going through the views it moved.
+        Task { [weak page] in page?.settle() }
+    }
+
+    fileprivate func mount(_ page: SiteWebView) {
+        page.frame = bounds
+        page.autoresizingMask = [.width, .height]
+        addSubview(page)
+        focus(page)
     }
 
     /// Puts the page first in line for keys. Whether the window has the
     /// keyboard at all is Droppy's decision.
-    private func focusPage() {
-        guard let window, let page = subviews.first, !(window.firstResponder is NSText) else { return }
+    private func focus(_ page: SiteWebView) {
+        guard let window, !(window.firstResponder is NSText) else { return }
         window.makeFirstResponder(page)
     }
 }

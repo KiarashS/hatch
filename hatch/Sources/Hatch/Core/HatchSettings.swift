@@ -26,6 +26,8 @@ enum NotchSize: String, Codable, CaseIterable, Sendable {
 
 struct HatchSettings: Codable, Equatable, Sendable {
     var notchSize: NotchSize = .medium
+    /// Keeps the notch open when the user clicks somewhere else.
+    var staysOpen = false
 
     /// A link that asks for a new window and leaves the site opens in the
     /// default browser.
@@ -49,6 +51,7 @@ struct HatchSettings: Codable, Equatable, Sendable {
             (try? values.decodeIfPresent(Value.self, forKey: key)) ?? standard
         }
         notchSize = read(.notchSize, fallback.notchSize)
+        staysOpen = read(.staysOpen, fallback.staysOpen)
         opensNewWindowsInBrowser = read(.opensNewWindowsInBrowser, fallback.opensNewWindowsInBrowser)
         blocksTrackers = read(.blocksTrackers, fallback.blocksTrackers)
         sleepMinutes = max(0, read(.sleepMinutes, fallback.sleepMinutes))
