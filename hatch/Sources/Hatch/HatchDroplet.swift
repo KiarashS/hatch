@@ -35,6 +35,8 @@ public final class HatchDroplet: NSObject, ObservableObject, Droplet {
     private var host: DropletHost?
     private var presentation: ExpandedSurfacePresentation?
     private var observers: Set<AnyCancellable> = []
+    /// When the user last went to another app.
+    private var leftAt = Date.distantPast
 
     public func activate(host: DropletHost) throws {
         self.host = host
@@ -49,6 +51,10 @@ public final class HatchDroplet: NSObject, ObservableObject, Droplet {
         // presenting again, once the new setting is in place.
         model.$settings.map(\.staysOpen).removeDuplicates().dropFirst()
             .sink { [weak self] _ in Task { self?.presentAgain() } }
+            .store(in: &observers)
+
+        NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)
+            .sink { [weak self] _ in self?.leftAt = Date() }
             .store(in: &observers)
 
         host.shortcuts.register(id: Self.shortcutID, title: "Show or hide Hatch", defaultShortcut: nil) { [weak self] in
@@ -154,6 +160,18 @@ extension HatchDroplet: ExpandedSurfaceHosting, ExpandedSurfaceProviding {
         guard presentation.id == self.presentation?.id else { return }
         self.presentation = nil
         model.didHide()
+        if reason == .userCollapsedShelf, model.settings.staysOpen { reopenIfUserLeft() }
+    }
+
+    /// The shelf also closes when a page had the keyboard and the user goes to
+    /// another app. A pinned site comes back from that, and from nothing else.
+    private func reopenIfUserLeft() {
+        Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(50))
+            guard let self, let host = self.host, !self.model.isOnScreen,
+                  Date().timeIntervalSince(self.leftAt) < 0.5 else { return }
+            _ = self.present(with: host)
+        }
     }
 }
 

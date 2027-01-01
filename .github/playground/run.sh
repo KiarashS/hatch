@@ -17,9 +17,11 @@ step "copy and paste"; $I key 0 cmd; $I key 8 cmd; $I key 124; $I key 9 cmd; sle
 step scroll; $I scroll -40; sleep 1
 step "pin, click outside"; $I click $PIN; sleep 2; shot pinned; $I click $OUT; sleep 3; shot pinned-outside
 step "pinned, click box"; $I click $B; sleep 1; $I type "two"; sleep 1; $I click $B; sleep 1; $I type "three"; sleep 1; shot pinned-typed
-step "unpin, click outside"; $I click $PIN; sleep 2; $I click $OUT; sleep 2; shot unpinned-outside
+step "pinned, close"; $I click 820 43; sleep 3; shot pinned-closed
 step "hidden, shortcut"; open "$U/later"; sleep 7; shot shortcut; $I type "four"; sleep 1
-step "shortcut, click box"; $I click $B; sleep 1; $I type "five"; sleep 1; $I click $B; sleep 1; $I type "six"; $I key 51; sleep 1; shot shortcut-typed; $I click $OUT; sleep 2
+step "pinned without keyboard, click outside"; $I click $OUT; sleep 2; shot pinned-nokey-outside
+step "shortcut, click box"; $I click $B; sleep 1; $I type "five"; sleep 1; $I click $B; sleep 1; $I type "six"; $I key 51; sleep 1; shot shortcut-typed
+step "unpin, click outside"; $I click $PIN; sleep 2; shot unpinned; $I click $OUT; sleep 2; shot unpinned-outside
 step "open by link"; open "$U/open?url=http://127.0.0.1:8123/"; sleep 1; shot bylink; sleep 4; shot bylink
 step "user opens the notch"; $I click $OUT; sleep 2; $I click $C 3; sleep 2; shot notch
 step end

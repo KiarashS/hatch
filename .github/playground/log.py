@@ -10,7 +10,7 @@ d = json.load(open("hatch/droplet.json"))
 d["capabilities"] += ["shelf-write", "shelf-read"]
 d["capabilityReasons"].update({"shelf-write": "Test.", "shelf-read": "Test."})
 json.dump(d, open("hatch/droplet.json", "w"), indent=2)
-if sys.argv[1] == "focus": ed("HatchDroplet.swift", [("""                    header: .standard
+if sys.argv[1] == "noanchor": ed("HatchDroplet.swift", [("""                    header: .standard
                 ),
                 searchKeywords""", """                    header: .standard
                 ),
@@ -30,10 +30,17 @@ ed("Browser/HatchModel.swift", [("default: SiteLibrary())", """default: SiteLibr
         ], profiles: [.personal]))""")])
 ed("HatchDroplet.swift", [
 ("        // The browser may have been opened again while this one was closing.\n",
- "        hatchDebug(\"dismissed: \\(reason) current=\\(presentation.id == self.presentation?.id)\")\n"),
+ "        hatchDebug(\"dismissed: \\(Date().timeIntervalSince1970) \\(reason) current=\\(presentation.id == self.presentation?.id)\")\n"),
 ('        host.log.info("Hatch activated")\n', """        host.log.info("Hatch activated")
         NSEvent.addLocalMonitorForEvents(matching: [.keyDown]) { e in
-            hatchDebug("app keyDown \\(e.characters ?? "") window=\\(e.window.map { String(describing: type(of: $0)) } ?? "nil")"); return e
+            let first = e.window?.firstResponder
+            hatchDebug("app keyDown \\(e.characters ?? "") code=\\(e.keyCode) first=\\(first.map { String(describing: type(of: $0)) } ?? "nil") modal=\\(NSApp.modalWindow != nil)")
+            DispatchQueue.main.async { hatchDebug("  then first=\\(e.window?.firstResponder.map { String(describing: type(of: $0)) } ?? "nil")") }
+            FORWARD
+            return e
+        }
+        for n in [NSApplication.didResignActiveNotification, NSApplication.didBecomeActiveNotification, NSWindow.didResignKeyNotification, NSWindow.didBecomeKeyNotification] {
+            NotificationCenter.default.publisher(for: n).sink { hatchDebug("note \\(n.rawValue) \\(($0.object as? NSWindow).map { String(describing: type(of: $0)) } ?? "") at \\(Date().timeIntervalSince1970)") }.store(in: &observers)
         }
         hatchFocus = { [weak self] in self?.logShelf($0) }
         var last = ""
@@ -68,7 +75,8 @@ func hatchDebug(_ text: String) {
         if window?.isKeyWindow != true { hatchFocus?("click while not key") }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { hatchDebug("web mouseDown after \\(self.describe())") }
     }
-    override func keyDown(with event: NSEvent) { hatchDebug("web keyDown"); super.keyDown(with: event) }
+    override func keyDown(with event: NSEvent) { hatchDebug("web keyDown \\(event.keyCode)"); super.keyDown(with: event) }
+    override func flagsChanged(with event: NSEvent) { hatchDebug("web flags"); super.flagsChanged(with: event) }
     func describe() -> String {
         guard let w = window else { return "no window, mounts=\\(mounts.count)" }
         return "window=\\(type(of: w)) style=\\(w.styleMask.rawValue) key=\\(w.isKeyWindow) canKey=\\(w.canBecomeKey) appActive=\\(NSApp.isActive) keyWindow=\\(NSApp.keyWindow.map { String(describing: type(of: $0)) } ?? "nil") first=\\(w.firstResponder.map { String(describing: type(of: $0)) } ?? "nil") frame=\\(convert(bounds, to: nil)) mounts=\\(mounts.count)"
@@ -79,3 +87,16 @@ func hatchDebug(_ text: String) {
 ("    func empty() {\n", "    func empty() {\n        hatchDebug(\"empty \\(ObjectIdentifier(self).hashValue) had=\\(page != nil) window=\\(window != nil)\")\n"),
 ])
 
+
+fw = """if let page = first as? SiteWebView, !e.modifierFlags.contains(.command) { page.keyDown(with: e); return nil }"""
+ed("HatchDroplet.swift", [("            FORWARD\n", "            " + fw + "\n" if sys.argv[1] == "forward" else "")])
+if sys.argv[1] == "noanchor":
+    ed("Browser/BrowserView.swift", [("                KeyboardArea()\n", "")])
+if sys.argv[1] == "marker":
+    ed("Browser/BrowserView.swift", [("                KeyboardArea()\n", "                Marker()\n"), ("/// What shows before the first paint of a page.\n", """struct Marker: NSViewRepresentable {
+    final class V: NSView { override func hitTest(_ p: NSPoint) -> NSView? { nil } }
+    func makeNSView(context: Context) -> V { let v = V(); v.setAccessibilityIdentifier("DroppyKit.KeyboardFocusAnchor"); return v }
+    func updateNSView(_ v: V, context: Context) {}
+}
+/// What shows before the first paint of a page.
+""")])

@@ -134,7 +134,7 @@ struct StayOpenButton: View {
 
     var body: some View {
         let staysOpen = model.settings.staysOpen
-        Button(staysOpen ? "Close on a click outside" : "Keep open", systemImage: staysOpen ? "pin.fill" : "pin") {
+        Button(staysOpen ? "Close on a click outside" : "Keep open", systemImage: staysOpen ? "pin.slash" : "pin") {
             model.change { $0.staysOpen.toggle() }
         }
         .labelStyle(.iconOnly)
