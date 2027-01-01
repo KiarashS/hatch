@@ -59,22 +59,3 @@ jobs:
         with:
           name: shots
           path: shots
-
-  release:
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-    needs: build
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    concurrency: release
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - uses: actions/download-artifact@v4
-        with:
-          name: droplet
-      - name: Publish the droplet
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: python3 .github/release.py "${{ github.run_number }}" Hatch.droplet.zip
