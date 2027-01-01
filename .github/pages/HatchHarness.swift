@@ -36,9 +36,9 @@ struct PageCheck {
         if !passed { failures += 1 }
     }
 
-    /// Polls for up to 30 seconds.
-    static func wait(_ condition: () async -> Bool) async -> Bool {
-        for _ in 0..<150 {
+    /// Polls five times a second, for up to 30 seconds.
+    static func wait(tries: Int = 150, _ condition: () async -> Bool) async -> Bool {
+        for _ in 0..<tries {
             if await condition() { return true }
             try? await Task.sleep(for: .milliseconds(200))
         }
@@ -58,7 +58,8 @@ struct PageCheck {
     view.setUint32(4, 36 + 80000, true); view.setUint32(16, 16, true); view.setUint16(20, 1, true);
     view.setUint16(22, 1, true); view.setUint32(24, 8000, true); view.setUint32(28, 8000, true);
     view.setUint16(32, 1, true); view.setUint16(34, 8, true); view.setUint32(40, 80000, true);
-    var player = new Audio(URL.createObjectURL(new Blob([bytes], { type: 'audio/wav' })));
+    var track = () => URL.createObjectURL(new Blob([bytes], { type: 'audio/wav' }));
+    var player = new Audio(track());
     player.loop = true; player.play(); ''
     """
 
@@ -106,22 +107,32 @@ struct PageCheck {
         let icons = await session.iconLinks()
         check("the page names its icons", !icons.isEmpty, "\(icons.count)")
 
-        // Music goes on when Hatch hides, unless the user asked for silence.
+        // Music goes on when Hatch hides, and into the next track, unless the
+        // user asked for silence.
         let music = WebSession(site: Site(name: "Music", address: URL(string: "https://example.com")!), owner: owner)
+        func advances() async -> Bool {
+            let before = Double(await script(music, "String(player.currentTime)")) ?? -1
+            return await wait(tries: 30) { (Double(await script(music, "String(player.currentTime)")) ?? -1) > before + 0.2 }
+        }
+        func mute() async -> String { await script(music, "String(player.paused)") }
         music.show()
+        if let page = music.page { container.show(page) }
         _ = await wait { music.title == "Example Domain" && !music.isLoading }
         _ = await script(music, silence)
-        let playing = await wait { await script(music, "String(!player.paused && player.currentTime > 0)") == "true" }
+        check("sound plays", await advances(), "paused=\(await mute())")
         music.hide()
+        if let page = session.page { container.show(page) }
         try? await Task.sleep(for: .seconds(3))
-        let wentOn = await script(music, "String(player.paused)")
+        check("it goes on when Hatch hides", await advances(), "window=\(music.page?.window != nil) paused=\(await mute())")
+        _ = await script(music, "player.src = track(); player.play(); ''")
+        check("the next track starts while hidden", await advances(), "paused=\(await mute())")
         music.show()
+        if let page = music.page { container.show(page) }
         owner.settings.pausesWhenHidden = true
         music.hide()
+        if let page = session.page { container.show(page) }
         try? await Task.sleep(for: .seconds(3))
-        let paused = await script(music, "String(player.paused)")
-        check("sound pauses only when asked to", playing && wentOn == "false" && paused == "true",
-              "playing=\(playing) left alone=\(wentOn) asked=\(paused)")
+        check("it pauses when asked to", await mute() == "true")
         owner.settings.pausesWhenHidden = false
         music.close()
 
