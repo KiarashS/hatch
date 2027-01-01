@@ -8,7 +8,11 @@ step() { echo "--- $1" >> "$O/events.txt"; echo "--- $1" >> /tmp/hatch-debug.txt
 shot() { screencapture -x "$O/$1.png"; }
 I=/tmp/input; read W HH < <($I size); echo "display $W x $HH"
 open -a "$APP"; sleep 9; shot 1-launched
-step open; open "droppy-playground://droplet/hatch/open?url=http://127.0.0.1:8123/"; sleep 6; shot 2-opened
+step open
+for try in 1 2 3 4; do
+  open "droppy-playground://droplet/hatch/open?url=http://127.0.0.1:8123/"; sleep 5
+  grep -q loaded "$O/events.txt" && break; echo "not open yet ($try)"
+done; sleep 2; shot 2-opened
 step "type without clicking"; $I type "abc"; sleep 1
 step "move"; $I move $((W/2+40)) 200; $I move $((W/2)) 250; sleep 1
 step "click box"; $I click $((W/2)) 200; sleep 1; shot 3-clicked
