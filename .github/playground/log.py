@@ -20,26 +20,39 @@ ed("HatchTools.swift", [("""        case "toggle":
             toggle()
 """, """        case "toggle":
             toggle()
-        case "focus":
-            logShelf("focus")
-        case "reveal":
-            close()
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [self] in
-                hatchDebug("reveal: \\(shelfForTest?.open(revealing: Self.widgetID) ?? false)")
-                DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [self] in
-                    logShelf("widget open"); _ = open(); logShelf("presented")
-                }
-            }
+        case "show":
+            hatchDebug("shelf opens: \\(shelfForTest?.open(revealing: Self.widgetID) ?? false)")
 """)])
-ed("HatchDroplet.swift", [("    func openShortcuts()", """    var shelfForTest: (any DropletShelfService)? { host?.shelf }
-    func logShelf(_ why: String) {
-        guard let shelf = host?.shelf else { return }
-        hatchDebug("\\(why): keyboard=\\(shelf.requestKeyboardFocus()) expanded=\\(shelf.isExpanded) solo=\\(shelf.soloWidgetID?.rawValue ?? "nil") \\(model.selectedSession?.page?.describe() ?? "no page")")
-    }
+ed("Browser/HatchModel.swift", [("default: SiteLibrary())", """default: SiteLibrary(sites: [
+            Site(name: "Events", address: URL(string: "http://127.0.0.1:8123/")!, layout: .desktop)
+        ], profiles: [.personal]))""")])
+ed("HatchDroplet.swift", [
+("        // The browser may have been opened again while this one was closing.\n",
+ "        hatchDebug(\"dismissed: \\(reason) current=\\(presentation.id == self.presentation?.id)\")\n"),
+('        host.log.info("Hatch activated")\n', """        host.log.info("Hatch activated")
+        NSEvent.addLocalMonitorForEvents(matching: [.keyDown]) { e in
+            hatchDebug("app keyDown \\(e.characters ?? "") window=\\(e.window.map { String(describing: type(of: $0)) } ?? "nil")"); return e
+        }
+        hatchFocus = { [weak self] in self?.logShelf($0) }
+        var last = ""
+        Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, let shelf = self.host?.shelf else { return }
+                let now = "state expanded=\\(shelf.isExpanded) solo=\\(shelf.soloWidgetID?.rawValue ?? "nil") onScreen=\\(self.model.isOnScreen) \\(self.model.selectedSession?.page?.describe() ?? "no page")"
+                if now != last { last = now; hatchDebug(now) }
+            }
+        }
+"""),
+("    func openShortcuts()", """    var shelfForTest: (any DropletShelfService)? { host?.shelf }
+    func logShelf(_ why: String) { hatchDebug("\\(why): keyboard request=\\(host?.shelf.requestKeyboardFocus() ?? false)") }
 
-    func openShortcuts()""")])
+    func openShortcuts()"""),
+])
 ed("Browser/SiteWebView.swift", [
 ("import WebKit\n", """import WebKit
+
+@MainActor var hatchFocus: ((String) -> Void)?
+@MainActor var hatchClicks = 0
 
 func hatchDebug(_ text: String) {
     let p = "/tmp/hatch-debug.txt"
@@ -49,7 +62,8 @@ func hatchDebug(_ text: String) {
 }
 """),
 ("    private struct Mount {", """    override func mouseDown(with event: NSEvent) {
-        hatchDebug("web mouseDown before \\(describe())"); super.mouseDown(with: event)
+        hatchClicks += 1; hatchDebug("web mouseDown before \\(describe())"); super.mouseDown(with: event)
+        if hatchClicks == 2 { hatchFocus?("second click") }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { hatchDebug("web mouseDown after \\(self.describe())") }
     }
     override func keyDown(with event: NSEvent) { hatchDebug("web keyDown"); super.keyDown(with: event) }
