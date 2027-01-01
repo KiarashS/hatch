@@ -233,6 +233,7 @@ extension HatchDroplet: SettingsPaneProviding {
         [
             SettingsSearchEntry(title: "Sites", keywords: ["web", "add", "bookmark"]),
             SettingsSearchEntry(title: "Size in the notch", keywords: ["large", "small"]),
+            SettingsSearchEntry(title: "Keep open", keywords: ["pin", "click outside"]),
             SettingsSearchEntry(title: "Put hidden sites to sleep", keywords: ["memory", "background"]),
             SettingsSearchEntry(title: "Block common trackers", keywords: ["privacy", "ads"]),
             SettingsSearchEntry(title: "Profiles", keywords: ["account", "login", "cookies"]),

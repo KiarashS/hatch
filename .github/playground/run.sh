@@ -15,7 +15,7 @@ step "open by link, not pinned"; open "$U/open?url=http://127.0.0.1:8123/"; slee
 step "click the tile"; $I move $C 60; open "$U/show"; sleep 2; $I click $C 85; sleep 5; shot page
 step "type, no click"; type zero
 step "click box"; $I click $B; sleep 1; type onex; $I key 51; sleep 1; type y
-step "copy and paste"; $I key 0 cmd; $I key 8 cmd; $I key 124; $I key 9 cmd; sleep 1; type z; shot pasted
+step "copy and paste"; $I key 0 cmd; type ab; $I key 123; type X; $I key 0 cmd; sleep 1; $I key 8 cmd; sleep 1; echo "clipboard $(pbpaste)" >> "$O/events.txt"; $I key 124; sleep 1; $I key 9 cmd; sleep 1; type z; shot pasted
 step scroll; $I scroll -40; sleep 1
 step "click outside"; $I click $OUT; sleep 2; shot outside
 step "hidden, shortcut"; open -g "$U/later"; sleep 6; shot shortcut
