@@ -1,9 +1,11 @@
-"""Adds logging and two test commands to Hatch. GitHub's copy only."""
+"""Usage: log.py old|new. Adds logging and two test commands to Hatch. GitHub's copy only."""
 import json, sys
+OLD = sys.argv[1] == "old"
 R = "hatch/Sources/Hatch/"
 def ed(p, rs):
     s = open(R + p).read()
     for a, b in rs:
+        if OLD: b = b.replace('bar=\\(String(describing: self.model.bar)) icons=\\(self.model.openSites.filter { self.model.icon(for: $0) != nil }.count) ', '')
         assert s.count(a) == 1, (p, a); s = s.replace(a, b)
     open(R + p, "w").write(s)
 d = json.load(open("hatch/droplet.json"))

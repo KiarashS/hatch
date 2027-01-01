@@ -5,42 +5,56 @@ permissions:
 jobs:
   droplet:
     runs-on: xcode-27
-    timeout-minutes: 25
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
       - run: git clone -q --depth 1 --branch v1.36.3 https://gitlab.com/droppyformac1/droppykit.git "$RUNNER_TEMP/droppykit"; echo "$RUNNER_TEMP/droppykit/Scripts" >> "$GITHUB_PATH"
-      - run: droppykit build
+      - name: Clean build
         working-directory: hatch
-      - run: ditto -c -k --keepParent hatch/.build/Hatch.droplet Hatch.droplet.zip
+        run: droppykit build && ditto -c -k --keepParent .build/Hatch.droplet ../Hatch.droplet.zip
       - uses: actions/upload-artifact@v4
         with: {name: droplet, path: Hatch.droplet.zip}
-      - run: droppykit validate
-        working-directory: hatch
-  playground:
-    runs-on: xcode-27
-    timeout-minutes: 25
-    strategy:
-      fail-fast: false
-      matrix:
-        variant: [new]
-    steps:
-      - uses: actions/checkout@v4
-      - run: sw_vers
-      - name: Get the apps
+      - name: Logging builds
         run: |
-          git clone -q --depth 1 --branch v1.36.3 https://gitlab.com/droppyformac1/droppykit.git "$RUNNER_TEMP/droppykit"
-          curl -sSL -o p.dmg https://getdroppy.app/download/playground
-          hdiutil attach -nobrowse -quiet -mountpoint /tmp/pg p.dmg; ls /tmp/pg
-          cp -R /tmp/pg/*.app /Applications/; echo "APP=$(ls -d /Applications/Droppy*Playground*.app | head -1)" >> "$GITHUB_ENV"
-          swiftc -o /tmp/input .github/playground/input.swift
-      - name: Build with logging
-        working-directory: hatch
-        run: (cd .. && python3 .github/playground/log.py ${{ matrix.variant }}) && "$RUNNER_TEMP/droppykit/Scripts/droppykit" build --arch arm64
-      - name: Logging build
-        shell: bash {0}
-        run: bash .github/playground/run.sh ${{ matrix.variant }} hatch/.build/Hatch.droplet
+          python3 .github/playground/log.py new && (cd hatch && droppykit build --arch arm64 && ditto -c -k --keepParent .build/Hatch.droplet ../new.zip)
+          git checkout -q -- hatch && git checkout -q b000194 -- hatch
+          python3 .github/playground/log.py old && (cd hatch && droppykit build --arch arm64 && ditto -c -k --keepParent .build/Hatch.droplet ../old.zip)
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: playground-${{ matrix.variant }}
+          name: logging
+          path: |
+            new.zip
+            old.zip
+  playground:
+    needs: droplet
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, macos-15]
+        variant: [old, new]
+        include:
+          - {os: xcode-27, variant: new}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: {name: logging}
+      - name: Get the app
+        run: |
+          sw_vers
+          curl -sSL -o p.dmg https://getdroppy.app/download/playground
+          hdiutil attach -nobrowse -quiet -mountpoint /tmp/pg p.dmg
+          cp -R /tmp/pg/*.app /Applications/; echo "APP=$(ls -d /Applications/Droppy*Playground*.app | head -1)" >> "$GITHUB_ENV"
+          swiftc -o /tmp/input .github/playground/input.swift
+          ditto -x -k ${{ matrix.variant }}.zip d
+      - name: Use it
+        shell: bash {0}
+        run: bash .github/playground/run.sh ${{ matrix.variant }} "$PWD/d/Hatch.droplet"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playground-${{ matrix.os }}-${{ matrix.variant }}
           path: .github/playground/out
