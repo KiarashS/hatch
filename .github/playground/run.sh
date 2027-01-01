@@ -12,7 +12,7 @@ open -a "$APP"; sleep 10
 B="$C 200"; OUT="900 600"; PIN="782 43"; $I click 600 200; $I key 13 cmd; sleep 1; $I move $C 60; sleep 1; shot desk
 type() { $I type "$1"; sleep 1; }
 step "plain window"; swiftc -o /tmp/window "$D/window.swift" && (/tmp/window & sleep 6; shot window; $I click 400 500; sleep 1; shot window-clicked; pkill -f /tmp/window); sleep 1
-step "click the tile"; $I move $C 60; open "$U/show"; sleep 2; $I click $C 85; sleep 5; shot page
+step "click the tile"; $I move $C 60; open "$U/show"; sleep 2; $I click 405 85; sleep 5; shot page
 step "click box"; $I click $B; sleep 2; shot clicked
 step "slow typing"; for c in o n e t w; do $I type $c; sleep 1.3; done; shot typed
 step "fast typing"; type quick
