@@ -34,7 +34,7 @@ ed("HatchDroplet.swift", [
 ('        host.log.info("Hatch activated")\n', """        host.log.info("Hatch activated")
         NSEvent.addLocalMonitorForEvents(matching: [.keyDown]) { e in
             let first = e.window?.firstResponder
-            hatchDebug("app keyDown \\(e.characters ?? "") code=\\(e.keyCode) first=\\(first.map { String(describing: type(of: $0)) } ?? "nil") modal=\\(NSApp.modalWindow != nil)")
+            hatchDebug("app keyDown \\(e.characters ?? "") code=\\(e.keyCode) flags=\\(e.modifierFlags.rawValue) first=\\(first.map { String(describing: type(of: $0)) } ?? "nil") modal=\\(NSApp.modalWindow != nil)")
             DispatchQueue.main.async { hatchDebug("  then first=\\(e.window?.firstResponder.map { String(describing: type(of: $0)) } ?? "nil")") }
             FORWARD
             return e
@@ -88,8 +88,7 @@ func hatchDebug(_ text: String) {
 ])
 
 
-fw = """if let page = first as? SiteWebView, !e.modifierFlags.contains(.command) { page.keyDown(with: e); return nil }"""
-ed("HatchDroplet.swift", [("            FORWARD\n", "            " + fw + "\n" if sys.argv[1] == "forward" else "")])
+ed("HatchDroplet.swift", [("            FORWARD\n", "")])
 if sys.argv[1] == "noanchor":
     ed("Browser/BrowserView.swift", [("                KeyboardArea()\n", "")])
 if sys.argv[1] == "marker":
@@ -100,3 +99,9 @@ if sys.argv[1] == "marker":
 }
 /// What shows before the first paint of a page.
 """)])
+
+if sys.argv[1] in ("union", "takeover"):
+    ed("HatchDroplet.swift", [("        if reason == .userCollapsedShelf { reopenIfNobodyClosedIt() }\n", "")])
+if sys.argv[1] == "takeover":
+    ed("HatchDroplet.swift", [("Self.chrome.union(.outsideClickDismissal)", ".takeover")])
+ed("HatchDroplet.swift", [("        self.presentation = presentation\n", "        self.presentation = presentation\n        hatchDebug(\"presented, suppresses \\(expandedSurfaces[0].suppresses.rawValue) pinned=\\(model.settings.staysOpen)\")\n")])

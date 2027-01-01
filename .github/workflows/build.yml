@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variant: [plain, marker, noanchor, forward]
+        variant: [plain, marker, union, takeover]
     steps:
       - uses: actions/checkout@v4
       - name: Get the apps

@@ -35,8 +35,9 @@ public final class HatchDroplet: NSObject, ObservableObject, Droplet {
     private var host: DropletHost?
     private var presentation: ExpandedSurfacePresentation?
     private var observers: Set<AnyCancellable> = []
-    /// When the user last went to another app.
+    /// When Droppy last stopped being the app in front.
     private var leftAt = Date.distantPast
+    private var linkOpenedAt = Date.distantPast
 
     public func activate(host: DropletHost) throws {
         self.host = host
@@ -117,6 +118,8 @@ public final class HatchDroplet: NSObject, ObservableObject, Droplet {
         host?.notchSurface.dismissExpandedSurface(Self.surfaceID)
     }
 
+    func linkArrived() { linkOpenedAt = Date() }
+
     func openShortcuts() { host?.workspace.openShortcuts() }
 }
 
@@ -160,18 +163,36 @@ extension HatchDroplet: ExpandedSurfaceHosting, ExpandedSurfaceProviding {
         guard presentation.id == self.presentation?.id else { return }
         self.presentation = nil
         model.didHide()
-        if reason == .userCollapsedShelf, model.settings.staysOpen { reopenIfUserLeft() }
+        if reason == .userCollapsedShelf { reopenIfNobodyClosedIt() }
     }
 
-    /// The shelf also closes when a page had the keyboard and the user goes to
-    /// another app. A pinned site comes back from that, and from nothing else.
-    private func reopenIfUserLeft() {
+    /// Droppy closes the shelf on a click outside even for a surface that asks
+    /// it not to, and when a link that woke Droppy hands the front back. A
+    /// pinned site returns from both, a site opened by a link from the second.
+    private func reopenIfNobodyClosedIt() {
+        let clickedElsewhere = Self.userJustClicked && !Self.pointerIsOnNotch
         Task { [weak self] in
-            try? await Task.sleep(for: .milliseconds(50))
-            guard let self, let host = self.host, !self.model.isOnScreen,
-                  Date().timeIntervalSince(self.leftAt) < 0.5 else { return }
+            guard let self, let host = self.host, !self.model.isOnScreen else { return }
+            let now = Date()
+            let droppyLeft = now.timeIntervalSince(self.leftAt) < 0.5
+            let linkJustOpened = now.timeIntervalSince(self.linkOpenedAt) < 3
+            guard self.model.settings.staysOpen ? clickedElsewhere || droppyLeft : linkJustOpened && droppyLeft
+            else { return }
             _ = self.present(with: host)
         }
+    }
+
+    private static var userJustClicked: Bool {
+        [CGEventType.leftMouseDown, .rightMouseDown].contains {
+            CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: $0) < 0.5
+        }
+    }
+
+    /// A click on the notch itself is how the shelf is closed by hand.
+    private static var pointerIsOnNotch: Bool {
+        let pointer = NSEvent.mouseLocation
+        guard let screen = NSScreen.screens.first(where: { NSMouseInRect(pointer, $0.frame, false) }) else { return false }
+        return screen.frame.maxY - pointer.y < 40 && abs(pointer.x - screen.frame.midX) < 200
     }
 }
 
