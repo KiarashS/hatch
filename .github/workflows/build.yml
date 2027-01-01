@@ -6,6 +6,10 @@ jobs:
   playground:
     runs-on: xcode-27
     timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [focus, nofocus]
     steps:
       - uses: actions/checkout@v4
       - name: Get the apps
@@ -17,12 +21,12 @@ jobs:
           swiftc -o /tmp/input .github/playground/input.swift
       - name: Build with logging
         working-directory: hatch
-        run: python3 -c "import os;os.chdir('..');exec(open('.github/playground/log.py').read())" && "$RUNNER_TEMP/droppykit/Scripts/droppykit" build --arch arm64
+        run: (cd .. && python3 .github/playground/log.py ${{ matrix.variant }}) && "$RUNNER_TEMP/droppykit/Scripts/droppykit" build --arch arm64
       - name: Logging build
         shell: bash {0}
-        run: bash .github/playground/run.sh logging hatch/.build/Hatch.droplet
+        run: bash .github/playground/run.sh ${{ matrix.variant }} hatch/.build/Hatch.droplet
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: playground
+          name: playground-${{ matrix.variant }}
           path: .github/playground/out

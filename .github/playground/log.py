@@ -10,7 +10,7 @@ d = json.load(open("hatch/droplet.json"))
 d["capabilities"] += ["shelf-write", "shelf-read"]
 d["capabilityReasons"].update({"shelf-write": "Test.", "shelf-read": "Test."})
 json.dump(d, open("hatch/droplet.json", "w"), indent=2)
-ed("HatchDroplet.swift", [("""                    header: .standard
+if sys.argv[1] == "focus": ed("HatchDroplet.swift", [("""                    header: .standard
                 ),
                 searchKeywords""", """                    header: .standard
                 ),
@@ -20,6 +20,8 @@ ed("HatchTools.swift", [("""        case "toggle":
             toggle()
 """, """        case "toggle":
             toggle()
+        case "later":
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [self] in hatchDebug("toggle now"); toggle(); hatchDebug("toggled onScreen=\\(model.isOnScreen)") }
         case "show":
             hatchDebug("shelf opens: \\(shelfForTest?.open(revealing: Self.widgetID) ?? false)")
 """)])
@@ -63,7 +65,7 @@ func hatchDebug(_ text: String) {
 """),
 ("    private struct Mount {", """    override func mouseDown(with event: NSEvent) {
         hatchClicks += 1; hatchDebug("web mouseDown before \\(describe())"); super.mouseDown(with: event)
-        if hatchClicks == 2 { hatchFocus?("second click") }
+        if window?.isKeyWindow != true { hatchFocus?("click while not key") }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { hatchDebug("web mouseDown after \\(self.describe())") }
     }
     override func keyDown(with event: NSEvent) { hatchDebug("web keyDown"); super.keyDown(with: event) }
