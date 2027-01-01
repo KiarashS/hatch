@@ -18,7 +18,7 @@ jobs:
       - name: Logging builds
         run: |
           python3 .github/playground/log.py new && (cd hatch && droppykit build --arch arm64 && ditto -c -k --keepParent .build/Hatch.droplet ../new.zip)
-          git checkout -q -- hatch && git checkout -q b000194 -- hatch
+          rm -rf hatch/Sources && git checkout -q b000194 -- hatch
           python3 .github/playground/log.py old && (cd hatch && droppykit build --arch arm64 && ditto -c -k --keepParent .build/Hatch.droplet ../old.zip)
       - uses: actions/upload-artifact@v4
         if: always()
