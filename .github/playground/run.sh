@@ -10,18 +10,18 @@ say() { osascript -e "tell application \"System Events\" to keystroke \"$1\"" 2>
 I=/tmp/input; read W HH < <($I size); C=$((W/2))
 open -a "$APP"; sleep 10
 B="$C 200"; OUT="900 600"; PIN="213 423"
-step "notch click"; $I click $C 5; sleep 2; shot notch; $I click $OUT; sleep 2
-step show; open "$U/show"; sleep 3; shot shelf
-step "click the tile"; $I click $C 85; sleep 5; shot page
-step "click box"; $I click $B; sleep 1; $I type "one"; sleep 1
+step "click the tile"; open "$U/show"; sleep 1; $I move $C 60; sleep 2; shot shelf; $I click $C 85; sleep 5; shot page
+step "type, no click"; $I type "zero"; sleep 1
+step "click box"; $I click $B; sleep 1; $I type "onex"; $I key 51; sleep 1; $I type "y"; sleep 1
 step "copy and paste"; $I key 0 cmd; $I key 8 cmd; $I key 124; $I key 9 cmd; sleep 1; shot pasted
 step scroll; $I scroll -40; sleep 1
 step "pin, click outside"; $I click $PIN; sleep 2; shot pinned; $I click $OUT; sleep 3; shot pinned-outside
 step "pinned, click box"; $I click $B; sleep 1; $I type "two"; sleep 1; $I click $B; sleep 1; $I type "three"; sleep 1; shot pinned-typed
 step "unpin, click outside"; $I click $PIN; sleep 2; $I click $OUT; sleep 2; shot unpinned-outside
-step "hidden, shortcut"; open "$U/later"; sleep 6; shot shortcut; sleep 3; shot shortcut-later
-step "shortcut, click box"; $I click $B; sleep 1; $I type "four"; sleep 1; shot shortcut-typed; $I click $OUT; sleep 2
-step "open by link"; open "$U/open?url=http://127.0.0.1:8123/"; sleep 1; shot bylink; sleep 3; shot bylink
+step "hidden, shortcut"; open "$U/later"; sleep 7; shot shortcut; $I type "four"; sleep 1
+step "shortcut, click box"; $I click $B; sleep 1; $I type "five"; sleep 1; $I click $B; sleep 1; $I type "six"; $I key 51; sleep 1; shot shortcut-typed; $I click $OUT; sleep 2
+step "open by link"; open "$U/open?url=http://127.0.0.1:8123/"; sleep 1; shot bylink; sleep 4; shot bylink
+step "user opens the notch"; $I click $OUT; sleep 2; $I click $C 3; sleep 2; shot notch
 step end
 echo "===== $1 events"; cut -c1-200 "$O/events.txt"; echo "===== $1 debug"; cut -c1-500 /tmp/hatch-debug.txt; cp /tmp/hatch-debug.txt "$O/"
 pkill -f server.py

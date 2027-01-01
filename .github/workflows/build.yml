@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variant: [focus, nofocus]
+        variant: [anchor, anchorfocus, reveal]
     steps:
       - uses: actions/checkout@v4
       - name: Get the apps
