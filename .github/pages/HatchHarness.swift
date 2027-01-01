@@ -62,7 +62,7 @@ struct PageCheck {
 
     static func run() async {
         let owner = Owner()
-        let address = URL(string: "https://example.com")!
+        let address = URL(string: "https://www.iana.org/help/example-domains")!
         let session = WebSession(site: Site(name: "Example", address: address, layout: .desktop), owner: owner)
 
         let window = NSWindow(
@@ -75,10 +75,10 @@ struct PageCheck {
 
         session.show()
         if let page = session.page { container.show(page) }
-        let loaded = await wait { session.title == "Example Domain" && !session.isLoading }
+        let loaded = await wait { session.title == "Example Domains" && !session.isLoading }
         check("a page loads", loaded, "title=\(session.title) failure=\(session.failure ?? "none")")
         let text = (try? await session.readText(limit: 500)) ?? ""
-        check("its text can be read", text.contains("Example Domain"))
+        check("its text can be read", text.contains("RFC 2606"), "characters=\(text.count)")
         check("the page fills the browser", session.page?.frame.size == container.bounds.size)
 
         if let page = session.page, let image = try? await page.takeSnapshot(configuration: nil),
@@ -93,7 +93,7 @@ struct PageCheck {
         check("a sleeping site lets its page go", !session.isAwake)
         session.wake()
         if let page = session.page { container.show(page) }
-        let back = await wait { session.title == "Example Domain" && !session.isLoading }
+        let back = await wait { session.title == "Example Domains" && !session.isLoading }
         check("it comes back to the same page", back, "address=\(session.address?.absoluteString ?? "none")")
         let kept = await wait { await script(session, "document.cookie").contains("hatch=1") }
         check("it keeps its login", kept)
@@ -101,7 +101,7 @@ struct PageCheck {
         // The same site in another profile must not see that cookie.
         let other = WebSession(site: Site(name: "Other", address: address, profileID: UUID()), owner: owner)
         other.wake()
-        let otherLoaded = await wait { other.title == "Example Domain" && !other.isLoading }
+        let otherLoaded = await wait { other.title == "Example Domains" && !other.isLoading }
         let cookies = await script(other, "document.cookie")
         check("another profile has its own logins", otherLoaded && cookies.isEmpty, "cookies=[\(cookies)]")
         let agent = await script(other, "navigator.userAgent")
