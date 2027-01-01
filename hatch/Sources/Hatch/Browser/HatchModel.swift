@@ -165,11 +165,14 @@ final class HatchModel: ObservableObject {
         guard SiteAddress.isWeb(url) else { return }
         if let known = library.sites.first(where: { $0.address == url }) {
             select(known.id)
-        } else if let visitor {
+        } else if var visitor {
             if !SiteAddress.isSameSite(visitor.address, url) { icons?.forget(visitor.id) }
-            self.visitor?.address = url
-            session(for: visitor).load(url)
-            self.visitor?.name = SiteAddress.suggestedName(for: url)
+            visitor.address = url
+            visitor.name = SiteAddress.suggestedName(for: url)
+            let session = session(for: visitor)
+            session.load(url)
+            session.update(visitor)
+            self.visitor = visitor
             select(visitor.id)
         } else {
             let site = Site(name: SiteAddress.suggestedName(for: url), address: url)
