@@ -38,6 +38,8 @@ public final class HatchDroplet: NSObject, ObservableObject, Droplet {
     /// When Droppy last stopped being the app in front.
     private var leftAt = Date.distantPast
     private var linkOpenedAt = Date.distantPast
+    private var reopenedAt = Date.distantPast
+    private var reopenings = 0
 
     public func activate(host: DropletHost) throws {
         self.host = host
@@ -176,8 +178,14 @@ extension HatchDroplet: ExpandedSurfaceHosting, ExpandedSurfaceProviding {
             let now = Date()
             let droppyLeft = now.timeIntervalSince(self.leftAt) < 0.5
             let linkJustOpened = now.timeIntervalSince(self.linkOpenedAt) < 3
-            guard self.model.settings.staysOpen ? clickedElsewhere || droppyLeft : linkJustOpened && droppyLeft
+            // One click can close the shelf twice while it is still moving.
+            let closedAgain = now.timeIntervalSince(self.reopenedAt) < 1 && self.reopenings < 3
+            guard self.model.settings.staysOpen
+                ? clickedElsewhere || droppyLeft || closedAgain
+                : linkJustOpened && droppyLeft
             else { return }
+            self.reopenings = closedAgain ? self.reopenings + 1 : 1
+            self.reopenedAt = now
             _ = self.present(with: host)
         }
     }
@@ -236,6 +244,9 @@ extension HatchDroplet: SettingsPaneProviding {
             SettingsSearchEntry(title: "Keep open", keywords: ["pin", "click outside"]),
             SettingsSearchEntry(title: "Put hidden sites to sleep", keywords: ["memory", "background"]),
             SettingsSearchEntry(title: "Block common trackers", keywords: ["privacy", "ads"]),
+            SettingsSearchEntry(title: "Search with", keywords: ["search engine", "address"]),
+            SettingsSearchEntry(title: "Show site icons", keywords: ["favicon", "tile"]),
+            SettingsSearchEntry(title: "Pause sound and video when hidden", keywords: ["music", "mute"]),
             SettingsSearchEntry(title: "Profiles", keywords: ["account", "login", "cookies"]),
         ]
     }

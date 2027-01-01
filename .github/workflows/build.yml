@@ -34,10 +34,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-26, macos-15]
-        variant: [old, new]
         include:
-          - {os: xcode-27, variant: new}
+          - {os: macos-26, variant: old, nav: 2}
+          - {os: macos-26, variant: new, nav: 2}
+          - {os: macos-15, variant: old, nav: 2}
+          - {os: macos-15, variant: new, nav: 0}
+          - {os: xcode-27, variant: new, nav: 2}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -45,6 +47,7 @@ jobs:
       - name: Get the app
         run: |
           sw_vers
+          defaults write -g AppleKeyboardUIMode -int ${{ matrix.nav }}
           curl -sSL -o p.dmg https://getdroppy.app/download/playground
           hdiutil attach -nobrowse -quiet -mountpoint /tmp/pg p.dmg
           cp -R /tmp/pg/*.app /Applications/; echo "APP=$(ls -d /Applications/Droppy*Playground*.app | head -1)" >> "$GITHUB_ENV"

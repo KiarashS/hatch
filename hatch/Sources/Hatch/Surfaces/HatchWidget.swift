@@ -6,7 +6,7 @@
 import DroppyKit
 import SwiftUI
 
-/// The sites on the shelf. Alone it names them; in a row it shows the first few.
+/// The sites on the shelf. Alone it names them; in a row it shows only their tiles.
 struct HatchWidget: View {
     @ObservedObject var model: HatchModel
     /// Opens the browser, on a site or where it was.
@@ -35,9 +35,20 @@ struct HatchWidget: View {
         }
     }
 
-    private func tiles(limit: Int, showsNames: Bool) -> some View {
+    /// The row hugs its tiles, and scrolls once there are more than fit.
+    @ViewBuilder private func tiles(limit: Int, showsNames: Bool) -> some View {
+        if model.library.sites.count > limit {
+            ScrollView(.horizontal) { row(showsNames: showsNames) }
+                .scrollIndicators(.never)
+                .droppyScrollEdgeFade(.horizontal)
+        } else {
+            row(showsNames: showsNames).frame(maxWidth: .infinity)
+        }
+    }
+
+    private func row(showsNames: Bool) -> some View {
         HStack(alignment: .top, spacing: 0) {
-            ForEach(model.library.sites.prefix(limit)) { site in
+            ForEach(model.library.sites) { site in
                 SiteTileButton(model: model, site: site) { open(site) } label: {
                     VStack(spacing: DroppySpacing.xs) {
                         SiteTile(site: site, icon: model.icon(for: site), badge: model.badge(for: site))
@@ -46,12 +57,15 @@ struct HatchWidget: View {
                                 .font(.system(size: 11))
                                 .lineLimit(1)
                                 .truncationMode(.tail)
+                                .padding(.horizontal, 2)
                         }
                     }
-                    .frame(maxWidth: .infinity)
+                    .frame(width: showsNames ? 66 : 48)
                 }
             }
         }
+        // Room for the badges, which sit over a tile's corner.
+        .padding(.top, 3)
     }
 
     private var addButton: some View {
