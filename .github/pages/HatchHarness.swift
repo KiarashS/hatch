@@ -22,6 +22,7 @@ private final class Owner: WebSessionOwner {
     }
     func openExternally(_ url: URL) {}
     func perform(_ command: BrowserCommand) -> Bool { false }
+    func pageDidFinish(_ session: WebSession) {}
     func downloadDidEnd(succeeded: Bool) {}
 }
 
@@ -48,6 +49,18 @@ struct PageCheck {
         guard let page = session.page else { return "no page" }
         do { return try await page.evaluateJavaScript(source) as? String ?? "" } catch { return "error: \(error)" }
     }
+
+    /// Plays ten quiet seconds over and over.
+    static let silence = """
+    var bytes = new Uint8Array(44 + 80000).fill(128), view = new DataView(bytes.buffer);
+    [[0, 'RIFF'], [8, 'WAVE'], [12, 'fmt '], [36, 'data']].forEach(([at, word]) =>
+        [...word].forEach((letter, i) => { bytes[at + i] = letter.charCodeAt(0); }));
+    view.setUint32(4, 36 + 80000, true); view.setUint32(16, 16, true); view.setUint16(20, 1, true);
+    view.setUint16(22, 1, true); view.setUint32(24, 8000, true); view.setUint32(28, 8000, true);
+    view.setUint16(32, 1, true); view.setUint16(34, 8, true); view.setUint32(40, 80000, true);
+    var player = new Audio(URL.createObjectURL(new Blob([bytes], { type: 'audio/wav' })));
+    player.loop = true; player.play(); ''
+    """
 
     static func main() {
         setvbuf(stdout, nil, _IONBF, 0)
@@ -86,6 +99,28 @@ struct PageCheck {
            let png = bitmap.representation(using: .png, properties: [:]) {
             try? png.write(to: URL(fileURLWithPath: ProcessInfo.processInfo.environment["PAGE_PICTURE"] ?? "page.png"))
         }
+
+        let found = await session.find("documentation", backwards: false, fromSelection: false)
+        let missing = await session.find("no such words", backwards: false, fromSelection: false)
+        check("find in page tells found from missing", found && !missing, "found=\(found) missing=\(!missing)")
+        let icons = await session.iconLinks()
+        check("the page names its icons", !icons.isEmpty, "\(icons.count)")
+
+        // Music goes on when Hatch hides, unless the user asked for silence.
+        _ = await script(session, silence)
+        let playing = await wait { await script(session, "String(!player.paused && player.currentTime > 0)") == "true" }
+        session.hide()
+        try? await Task.sleep(for: .seconds(3))
+        let wentOn = await script(session, "String(player.paused)")
+        session.show()
+        owner.settings.pausesWhenHidden = true
+        session.hide()
+        try? await Task.sleep(for: .seconds(3))
+        let paused = await script(session, "String(player.paused)")
+        check("sound pauses only when asked to", playing && wentOn == "false" && paused == "true",
+              "playing=\(playing) left alone=\(wentOn) asked=\(paused)")
+        owner.settings.pausesWhenHidden = false
+        session.show()
 
         // Asleep and back: same page, and its cookies are still there.
         _ = await script(session, "document.cookie = 'hatch=1; path=/; max-age=600'; ''")

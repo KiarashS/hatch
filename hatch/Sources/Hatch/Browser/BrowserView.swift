@@ -27,7 +27,12 @@ struct BrowserView: View {
                 if !model.openSites.isEmpty {
                     SiteRail(model: model)
                 }
-                page.frame(maxWidth: .infinity, maxHeight: .infinity)
+                VStack(spacing: DroppySpacing.sm) {
+                    if let bar = model.bar, let session = model.selectedSession, !isPreview {
+                        BrowserBarView(model: model, session: session, bar: bar).id(bar)
+                    }
+                    page.frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
             }
         }
     }
@@ -105,24 +110,12 @@ private struct SessionPage: View {
                     action: .init("Try again", systemImage: "arrow.clockwise") { session.reload() }
                 )
             } else if let page = session.popup ?? session.page {
-                KeyboardArea()
                 SitePageView(page: page)
                     .id(ObjectIdentifier(page))
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: DroppyRadius.medium, style: .continuous))
         .animation(DroppyAnimation.state, value: session.failure)
-    }
-}
-
-/// Tells Droppy that a click here is about to be followed by typing, so the
-/// notch takes the keyboard. Disabled, because the keys belong to the page:
-/// enabled, it would take the cursor out of a text field.
-private struct KeyboardArea: View {
-    var body: some View {
-        Color.clear
-            .onDropletKeyPress { _ in .ignored }
-            .disabled(true)
     }
 }
 

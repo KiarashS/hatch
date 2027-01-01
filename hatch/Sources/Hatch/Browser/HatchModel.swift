@@ -22,11 +22,14 @@ final class HatchModel: ObservableObject {
     /// A page opened from a link, beside the saved sites until it is kept or closed.
     @Published private(set) var visitor: Site?
     @Published private(set) var isOnScreen = false
+    /// The field above the page, while one is up.
+    @Published private(set) var bar: BrowserBar?
 
     private(set) var trackerRules: WKContentRuleList?
     var onClose: (() -> Void)?
 
     private var host: DropletHost?
+    private var icons: SiteIconStore?
     private var sessions: [UUID: WebSession] = [:]
     private var sessionObservers: [UUID: AnyCancellable] = [:]
     private var stores: [UUID: WKWebsiteDataStore] = [:]
@@ -47,6 +50,12 @@ final class HatchModel: ObservableObject {
         let saved = host.preferences.value(forKey: Keys.selected, as: UUID.self)
         selectedID = library.site(saved)?.id ?? library.sites.first?.id
         self.host = host
+        let icons = SiteIconStore(
+            folder: host.environment.containerDirectory.appendingPathComponent("Icons", isDirectory: true)
+        )
+        icons.onChange = { [weak self] in self?.objectWillChange.send() }
+        icons.load(library.sites.map(\.id))
+        self.icons = icons
         if settings.blocksTrackers { loadTrackerRules() }
         preloadTask = Task { [weak self] in
             // Droppy has better things to do while it starts.
@@ -65,7 +74,10 @@ final class HatchModel: ObservableObject {
         sessions.removeAll()
         sessionObservers.removeAll()
         stores.removeAll()
+        icons?.stop()
+        icons = nil
         isOnScreen = false
+        bar = nil
         visitor = nil
         onClose = nil
         host = nil
@@ -82,11 +94,13 @@ final class HatchModel: ObservableObject {
 
     func badge(for site: Site) -> Int { sessions[site.id]?.badge ?? 0 }
 
+    func icon(for site: Site) -> SiteIconImage? { settings.showsSiteIcons ? icons?[site.id] : nil }
+
     func isAwake(_ site: Site) -> Bool { sessions[site.id]?.isAwake ?? false }
 
     func select(_ id: UUID) {
         guard openSites.contains(where: { $0.id == id }) else { return }
-        if selectedID != id { selectedSession?.hide() }
+        if selectedID != id { selectedSession?.hide(); bar = nil }
         selectedID = id
         if library.site(id) != nil { host?.preferences.setValue(id, forKey: Keys.selected) }
         showSelected()
@@ -94,7 +108,9 @@ final class HatchModel: ObservableObject {
 
     @discardableResult
     func save(_ site: Site) -> Bool {
+        let old = library.site(site.id)
         guard library.save(site) else { return false }
+        if let old, !SiteAddress.isSameSite(old.address, site.address) { icons?.forget(site.id) }
         sessions[site.id]?.update(site)
         if selectedSite == nil { select(site.id) }
         return true
@@ -103,6 +119,8 @@ final class HatchModel: ObservableObject {
     func remove(_ site: Site) {
         let index = openSites.firstIndex { $0.id == site.id } ?? 0
         end(site.id)
+        icons?.forget(site.id)
+        bar = nil
         if visitor?.id == site.id { visitor = nil } else { library.removeSite(site.id) }
         guard selectedID == site.id else { return }
         let left = openSites
@@ -131,15 +149,30 @@ final class HatchModel: ObservableObject {
         return added
     }
 
+    /// Goes to an address the user typed: in the page on screen when it is the
+    /// same site, so its login and its tile stay with it.
+    func go(to url: URL) {
+        if let session = selectedSession, SiteAddress.isSameSite(url, session.site.address) {
+            session.load(url)
+        } else {
+            visit(url)
+        }
+    }
+
     /// Opens an address: the saved site it belongs to when it is exactly that
     /// site's page, the visitor's tile otherwise.
     func visit(_ url: URL) {
         guard SiteAddress.isWeb(url) else { return }
         if let known = library.sites.first(where: { $0.address == url }) {
             select(known.id)
-        } else if let visitor {
-            session(for: visitor).load(url)
-            self.visitor?.name = SiteAddress.suggestedName(for: url)
+        } else if var visitor {
+            if !SiteAddress.isSameSite(visitor.address, url) { icons?.forget(visitor.id) }
+            visitor.address = url
+            visitor.name = SiteAddress.suggestedName(for: url)
+            let session = session(for: visitor)
+            session.load(url)
+            session.update(visitor)
+            self.visitor = visitor
             select(visitor.id)
         } else {
             let site = Site(name: SiteAddress.suggestedName(for: url), address: url)
@@ -157,7 +190,12 @@ final class HatchModel: ObservableObject {
         }
         guard library.save(site) else { return }
         visitor = nil
-        sessions[site.id]?.update(site)
+        // Ask once more, now that the picture may be kept.
+        icons?.forget(site.id)
+        if let session = sessions[site.id] {
+            session.update(site)
+            pageDidFinish(session)
+        }
         host?.preferences.setValue(site.id, forKey: Keys.selected)
     }
 
@@ -190,6 +228,7 @@ final class HatchModel: ObservableObject {
     /// Leaves no login behind when Hatch is removed.
     func eraseEverything() {
         for site in openSites { end(site.id) }
+        icons?.forgetAll()
         for store in library.profiles.map({ store($0.id) }) {
             Task { await store.removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast) }
         }
@@ -202,6 +241,7 @@ final class HatchModel: ObservableObject {
         var new = settings
         edit(&new)
         settings = new
+        if !new.showsSiteIcons, old.showsSiteIcons { icons?.forgetAll() }
         if new.sleepMinutes != old.sleepMinutes {
             for session in sessions.values { session.scheduleSleep() }
         }
@@ -249,8 +289,11 @@ final class HatchModel: ObservableObject {
     func didHide() {
         guard isOnScreen else { return }
         isOnScreen = false
+        bar = nil
         selectedSession?.hide()
     }
+
+    func showBar(_ new: BrowserBar?) { if bar != new { bar = new } }
 
     private func showSelected() {
         guard isOnScreen, let site = selectedSite else { return }
@@ -291,6 +334,22 @@ extension HatchModel: WebSessionOwner {
 
     func downloadDidEnd(succeeded: Bool) { host?.feedback.play(succeeded ? .success : .failure) }
 
+    /// A page away from its own site, a sign-in for one, has another's icon.
+    func pageDidFinish(_ session: WebSession) {
+        let site = session.site
+        guard settings.showsSiteIcons, let icons, icons.needsIcon(site.id), let address = session.address,
+              SiteAddress.isSameSite(address, site.address) else { return }
+        Task { [weak self] in
+            let links = await session.iconLinks()
+            // It may have been removed, or shown another site, in the meantime.
+            guard let self, self.sessions[site.id] === session, session.site.address == site.address,
+                  icons.needsIcon(site.id) else { return }
+            icons.fetch(
+                site.id, from: SiteIcon.candidates(from: links, page: address), isSaved: self.library.site(site.id) != nil
+            )
+        }
+    }
+
     func perform(_ command: BrowserCommand) -> Bool {
         switch command {
         case .close: onClose?()
@@ -304,7 +363,19 @@ extension HatchModel: WebSessionOwner {
             let sites = openSites
             guard sites.indices.contains(index) else { return false }
             select(sites[index].id)
+        case .nextSite: return selectSite(offset: 1)
+        case .previousSite: return selectSite(offset: -1)
+        case .address: showBar(.address)
+        case .find: showBar(.find)
         }
+        return true
+    }
+
+    /// The next site down the side, and round again at the end.
+    private func selectSite(offset: Int) -> Bool {
+        let sites = openSites
+        guard sites.count > 1, let index = sites.firstIndex(where: { $0.id == selectedID }) else { return false }
+        select(sites[(index + offset + sites.count) % sites.count].id)
         return true
     }
 

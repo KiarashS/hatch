@@ -15,8 +15,7 @@ enum SiteLayout: String, Codable, CaseIterable, Sendable {
     case desktop
 }
 
-/// The colour of a site's tile. The site's own icon is never fetched: nothing
-/// is requested from a site before the user opens it.
+/// The colour of a site's tile, for its letter and behind a small icon.
 enum SiteTint: String, Codable, CaseIterable, Sendable {
     case blue, purple, pink, red, orange, green, teal, indigo
 
@@ -64,7 +63,7 @@ struct Site: Codable, Identifiable, Equatable, Sendable {
         return min(max(value, 0.5), 2)
     }
 
-    /// The letter on the tile.
+    /// The letter on the tile, until the site's icon is there.
     var monogram: String {
         name.first { $0.isLetter || $0.isNumber }.map { String($0).uppercased() } ?? "•"
     }
