@@ -107,20 +107,23 @@ struct PageCheck {
         check("the page names its icons", !icons.isEmpty, "\(icons.count)")
 
         // Music goes on when Hatch hides, unless the user asked for silence.
-        _ = await script(session, silence)
-        let playing = await wait { await script(session, "String(!player.paused && player.currentTime > 0)") == "true" }
-        session.hide()
+        let music = WebSession(site: Site(name: "Music", address: URL(string: "https://example.com")!), owner: owner)
+        music.show()
+        _ = await wait { music.title == "Example Domain" && !music.isLoading }
+        _ = await script(music, silence)
+        let playing = await wait { await script(music, "String(!player.paused && player.currentTime > 0)") == "true" }
+        music.hide()
         try? await Task.sleep(for: .seconds(3))
-        let wentOn = await script(session, "String(player.paused)")
-        session.show()
+        let wentOn = await script(music, "String(player.paused)")
+        music.show()
         owner.settings.pausesWhenHidden = true
-        session.hide()
+        music.hide()
         try? await Task.sleep(for: .seconds(3))
-        let paused = await script(session, "String(player.paused)")
+        let paused = await script(music, "String(player.paused)")
         check("sound pauses only when asked to", playing && wentOn == "false" && paused == "true",
               "playing=\(playing) left alone=\(wentOn) asked=\(paused)")
         owner.settings.pausesWhenHidden = false
-        session.show()
+        music.close()
 
         // Asleep and back: same page, and its cookies are still there.
         _ = await script(session, "document.cookie = 'hatch=1; path=/; max-age=600'; ''")
