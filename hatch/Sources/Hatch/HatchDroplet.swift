@@ -27,6 +27,9 @@ public final class HatchDroplet: NSObject, ObservableObject, Droplet {
     static let surfaceID: ExpandedSurfaceID = "browser"
     static let widgetID: ShelfWidgetID = "hatch"
     private static let shortcutID = "toggle"
+    private static let chrome: ExpandedSurfaceHostSuppression = [
+        .shelfWidgets, .favoritesBar, .floatingNavLane, .autoCollapse, .swipeGestures
+    ]
 
     let model = HatchModel()
     private var host: DropletHost?
@@ -41,6 +44,12 @@ public final class HatchDroplet: NSObject, ObservableObject, Droplet {
         // Droppy re-reads the widget and the surface's size when the droplet
         // itself says something changed.
         model.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }.store(in: &observers)
+
+        // A presentation keeps what it was opened with, so the pin applies by
+        // presenting again, once the new setting is in place.
+        model.$settings.map(\.staysOpen).removeDuplicates().dropFirst()
+            .sink { [weak self] _ in Task { self?.presentAgain() } }
+            .store(in: &observers)
 
         host.shortcuts.register(id: Self.shortcutID, title: "Show or hide Hatch", defaultShortcut: nil) { [weak self] in
             self?.toggle()
@@ -73,17 +82,20 @@ public final class HatchDroplet: NSObject, ObservableObject, Droplet {
     func open(_ site: Site? = nil) -> Bool {
         guard let host else { return false }
         if let site { model.select(site.id) }
-        if model.isOnScreen { return true }
-        presentation = host.notchSurface.presentExpandedSurface(
+        return model.isOnScreen || present(with: host)
+    }
+
+    private func presentAgain() {
+        guard let host, model.isOnScreen else { return }
+        _ = present(with: host)
+    }
+
+    private func present(with host: DropletHost) -> Bool {
+        guard let presentation = host.notchSurface.presentExpandedSurface(
             ExpandedSurfacePresentationRequest(surfaceID: Self.surfaceID)
-        )
-        guard presentation != nil else { return false }
+        ) else { return false }
+        self.presentation = presentation
         model.didShow()
-        for delay in [0.0, 0.5, 1.5] {
-            DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
-                hatchDebug("keyboard after \(delay): \(host.shelf.requestKeyboardFocus()) expanded=\(host.shelf.isExpanded) solo=\(String(describing: host.shelf.soloWidgetID))")
-            }
-        }
         return true
     }
 
@@ -115,8 +127,8 @@ extension HatchDroplet: ExpandedSurfaceHosting, ExpandedSurfaceProviding {
                 systemImage: "globe",
                 // A page is read and typed in for longer than the shelf waits,
                 // and a sideways swipe goes back in it. A click outside still
-                // closes it.
-                suppresses: [.shelfWidgets, .favoritesBar, .floatingNavLane, .autoCollapse, .swipeGestures],
+                // closes it, unless the user pinned it.
+                suppresses: model.settings.staysOpen ? Self.chrome.union(.outsideClickDismissal) : Self.chrome,
                 header: ShelfWidgetHeaderTraits(besideExtent: 150)
             )
         ]
@@ -159,7 +171,6 @@ extension HatchDroplet: ShelfWidgetCompositionProviding {
                     split: ShelfWidgetModeSize(width: 210, contentHeight: 76),
                     header: .standard
                 ),
-                focusPolicy: .keyboardFocusable,
                 searchKeywords: ["web", "site", "browser"]
             )
         ]

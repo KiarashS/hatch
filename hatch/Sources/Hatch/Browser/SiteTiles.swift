@@ -128,6 +128,20 @@ struct SiteRail: View {
     }
 }
 
+/// Keeps the notch open while the user works somewhere else.
+struct StayOpenButton: View {
+    @ObservedObject var model: HatchModel
+
+    var body: some View {
+        let staysOpen = model.settings.staysOpen
+        Button(staysOpen ? "Close on a click outside" : "Keep open", systemImage: staysOpen ? "pin.fill" : "pin") {
+            model.change { $0.staysOpen.toggle() }
+        }
+        .labelStyle(.iconOnly)
+        .help(staysOpen ? "Close on a click outside" : "Keep open")
+    }
+}
+
 /// What can be done with a site, wherever its menu opens.
 @MainActor
 enum SiteMenu {

@@ -15,6 +15,10 @@ step "click box"; $I click $((W/2)) 200; sleep 1; shot 3-clicked
 step "type after click"; $I type "xyz"; sleep 1; shot 4-typed
 step "scroll"; $I scroll -40; sleep 1
 step "click link"; $I click $((W/2)) 430; sleep 1; shot 5-link
+if [ "$1" = logging ]; then
+  step focus; open "droppy-playground://droplet/hatch/focus"; sleep 1; $I type "FOC"; sleep 1
+  step reveal; open "droppy-playground://droplet/hatch/reveal"; sleep 6; $I type "REV"; $I click $((W/2)) 200; sleep 1; $I type "RCL"; sleep 1; shot 6-reveal
+fi
 step "command A, C"; $I key 0 cmd; $I key 8 cmd; sleep 1
 echo "===== $1 events"; cat "$O/events.txt"; echo "===== $1 debug"; cat /tmp/hatch-debug.txt
 cp /tmp/hatch-debug.txt "$O/"; pkill -f server.py

@@ -1,5 +1,5 @@
 """A page that reports every event it receives, written to events.txt."""
-import http.server, sys
+import http.server, socketserver, sys
 PAGE = b"""<!doctype html><title>Event page</title><meta name=viewport content="width=device-width">
 <body style="margin:0;height:3000px;background:linear-gradient(#fec,#8cf)"><textarea id=t style="position:fixed;inset:0;width:100%;height:60%;font:24px sans-serif">box</textarea>
 <a id=a href="#clicked" style="position:fixed;bottom:0;left:0;right:0;height:35%;background:#264;color:#fff;font:30px sans-serif;display:block">link</a><script>
@@ -15,4 +15,7 @@ class H(http.server.BaseHTTPRequestHandler):
         body = self.rfile.read(int(self.headers.get("Content-Length", 0))).decode()
         open(sys.argv[1], "a").write(body + "\n"); self.send_response(204); self.end_headers()
     def log_message(self, *a): pass
-http.server.ThreadingHTTPServer(("127.0.0.1", 8123), H).serve_forever()
+class S(socketserver.ThreadingTCPServer):
+    # HTTPServer looks its own name up, which makes macOS ask about the local network.
+    allow_reuse_address = daemon_threads = True
+S(("127.0.0.1", 8123), H).serve_forever()

@@ -24,7 +24,12 @@ struct BrowserView: View {
                 ShelfWidgetHeader(model.selectedSite?.name ?? "Sites", systemImage: "globe") { trailingControls }
             }
             HStack(spacing: DroppySpacing.smd) {
-                if !model.openSites.isEmpty { SiteRail(model: model) }
+                if !model.openSites.isEmpty {
+                    VStack(spacing: DroppySpacing.sm) {
+                        SiteRail(model: model)
+                        StayOpenButton(model: model)
+                    }
+                }
                 page.frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }

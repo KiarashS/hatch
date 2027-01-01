@@ -63,6 +63,11 @@ struct HatchSettingsPane: View {
                     Button("Set in Shortcuts", action: openShortcuts)
                 }
                 notchRow
+                DropletToggleRow(
+                    title: "Keep open",
+                    subtitle: "A click outside no longer closes a site. Close it with its close button or your shortcut.",
+                    isOn: setting(\.staysOpen)
+                )
             }
         }
     }

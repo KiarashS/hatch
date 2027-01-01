@@ -7,11 +7,6 @@ import AppKit
 import SwiftUI
 import WebKit
 
-func hatchDebug(_ text: String) {
-    guard let h = FileHandle(forWritingAtPath: "/tmp/hatch-debug.txt") else { try? (text + "\n").write(toFile: "/tmp/hatch-debug.txt", atomically: false, encoding: .utf8); return }
-    h.seekToEndOfFile(); h.write((text + "\n").data(using: .utf8)!); try? h.close()
-}
-
 /// What a key pressed in a page can ask of Hatch.
 enum BrowserCommand: Equatable {
     case close, reload, back, forward
@@ -24,15 +19,37 @@ enum BrowserCommand: Equatable {
 final class SiteWebView: WKWebView {
     var onCommand: ((BrowserCommand) -> Bool)?
 
-    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { hatchDebug("acceptsFirstMouse"); return true }
-    override func mouseDown(with event: NSEvent) { hatchDebug("web mouseDown \(describe())"); super.mouseDown(with: event) }
-    override func mouseMoved(with event: NSEvent) { hatchDebug("web mouseMoved"); super.mouseMoved(with: event) }
-    override func scrollWheel(with event: NSEvent) { hatchDebug("web scroll"); super.scrollWheel(with: event) }
-    override func keyDown(with event: NSEvent) { hatchDebug("web keyDown"); super.keyDown(with: event) }
-    override func hitTest(_ point: NSPoint) -> NSView? { let v = super.hitTest(point); hatchDebug("web hitTest \(point) -> \(v.map { String(describing: type(of: $0)) } ?? "nil")"); return v }
-    func describe() -> String {
-        guard let w = window else { return "no window" }
-        return "window=\(type(of: w)) key=\(w.isKeyWindow) canKey=\(w.canBecomeKey) ignores=\(w.ignoresMouseEvents) moved=\(w.acceptsMouseMovedEvents) level=\(w.level.rawValue) first=\(w.firstResponder.map { String(describing: type(of: $0)) } ?? "nil") frame=\(convert(bounds, to: nil)) win=\(w.frame) hidden=\(isHiddenOrHasHiddenAncestor)"
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    /// A click in a page means the user wants to type there as well.
+    override var needsPanelToBecomeKey: Bool { true }
+
+    private struct Mount { weak var container: PageContainer? }
+    /// Oldest first.
+    private var mounts: [Mount] = []
+
+    fileprivate func addContainer(_ container: PageContainer) {
+        if !mounts.contains(where: { $0.container === container }) { mounts.append(Mount(container: container)) }
+        settle()
+    }
+
+    fileprivate func removeContainer(_ container: PageContainer) {
+        mounts.removeAll { $0.container === container || $0.container == nil }
+        if superview === container { removeFromSuperview() }
+        settle()
+    }
+
+    /// Takes the page off screen for good.
+    func leaveScreen() {
+        mounts.removeAll()
+        removeFromSuperview()
+    }
+
+    /// Moves the page to the newest container on screen, if it is not there.
+    fileprivate func settle() {
+        guard let home = mounts.last(where: { $0.container?.window != nil })?.container ?? mounts.last?.container,
+              superview !== home else { return }
+        home.mount(self)
     }
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
@@ -103,44 +120,45 @@ struct SitePageView: NSViewRepresentable {
     static func dismantleNSView(_ container: PageContainer, coordinator: ()) { container.empty() }
 }
 
+/// Shows a page for as long as it is on screen.
+///
+/// Droppy can draw the surface twice while the notch opens, and a page can only
+/// be in one place. The newest container in a window has it, and the page moves
+/// on to the next one when that container goes.
 final class PageContainer: NSView {
+    private weak var page: SiteWebView?
+
     func show(_ page: SiteWebView) {
         // The notch is always dark, but a page follows the system.
         page.appearance = NSApp.effectiveAppearance
-        guard page.superview !== self else { return }
-        empty()
+        if self.page !== page { empty() }
+        self.page = page
+        page.addContainer(self)
+    }
+
+    func empty() {
+        guard let page else { return }
+        self.page = nil
+        page.removeContainer(self)
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        // Not now: AppKit is still going through the views it moved.
+        Task { [weak page] in page?.settle() }
+    }
+
+    fileprivate func mount(_ page: SiteWebView) {
         page.frame = bounds
         page.autoresizingMask = [.width, .height]
         addSubview(page)
-        focusPage()
-    }
-
-    /// Lets go of whatever is still here. A page another mount took is not.
-    func empty() {
-        for view in subviews { view.removeFromSuperview() }
-    }
-
-    override func hitTest(_ point: NSPoint) -> NSView? { let v = super.hitTest(point); hatchDebug("container hitTest \(point) -> \(v.map { String(describing: type(of: $0)) } ?? "nil")"); return v }
-
-    private var monitor: Any?
-    override func viewDidMoveToWindow() {
-        super.viewDidMoveToWindow()
-        if monitor == nil, window != nil {
-            monitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .keyDown, .scrollWheel]) { [weak self] e in
-                let target = e.window?.contentView?.superview?.hitTest(e.locationInWindow) ?? e.window?.contentView?.hitTest(e.locationInWindow)
-                var chain: [String] = []; var v = target; while let x = v, chain.count < 14 { chain.append(String(describing: type(of: x)).prefix(60) + "\(x.frame.size)"); v = x.superview }
-                hatchDebug("app event \(e.type.rawValue) at \(e.locationInWindow) window=\(e.window.map { String(describing: type(of: $0)) } ?? "nil") hit: \(chain.joined(separator: " < ")) | page \((self?.subviews.first as? SiteWebView)?.describe() ?? "none")")
-                return e
-            }
-            for d in [1.0, 4.0] { DispatchQueue.main.asyncAfter(deadline: .now() + d) { [weak self] in hatchDebug("mounted +\(d) \((self?.subviews.first as? SiteWebView)?.describe() ?? "none")") } }
-        }
-        focusPage()
+        focus(page)
     }
 
     /// Puts the page first in line for keys. Whether the window has the
     /// keyboard at all is Droppy's decision.
-    private func focusPage() {
-        guard let window, let page = subviews.first, !(window.firstResponder is NSText) else { return }
+    private func focus(_ page: SiteWebView) {
+        guard let window, !(window.firstResponder is NSText) else { return }
         window.makeFirstResponder(page)
     }
 }

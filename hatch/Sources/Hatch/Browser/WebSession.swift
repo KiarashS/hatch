@@ -235,7 +235,7 @@ final class WebSession: NSObject, ObservableObject {
         page.navigationDelegate = nil
         page.uiDelegate = nil
         page.onCommand = nil
-        page.removeFromSuperview()
+        page.leaveScreen()
     }
 
     private func observe(_ page: SiteWebView) {

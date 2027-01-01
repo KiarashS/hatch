@@ -15,15 +15,9 @@ jobs:
           hdiutil attach -nobrowse -quiet -mountpoint /tmp/pg p.dmg; ls /tmp/pg
           cp -R /tmp/pg/*.app /Applications/; echo "APP=$(ls -d /Applications/Droppy*Playground*.app | head -1)" >> "$GITHUB_ENV"
           swiftc -o /tmp/input .github/playground/input.swift
-          curl -sSL -o r.zip https://github.com/KiarashS/hatch/releases/download/v1.0.0-build.11/Hatch.droplet.zip; ditto -xk r.zip /tmp/released
-      - name: Published build
-        shell: bash {0}
-        run: |
-          defaults read "$APP/Contents/Info.plist" CFBundleShortVersionString; defaults read "$APP/Contents/Info.plist" NSAppTransportSecurity
-          bash .github/playground/run.sh published /tmp/released/Hatch.droplet
       - name: Build with logging
         working-directory: hatch
-        run: '"$RUNNER_TEMP/droppykit/Scripts/droppykit" build --arch arm64'
+        run: python3 -c "import os;os.chdir('..');exec(open('.github/playground/log.py').read())" && "$RUNNER_TEMP/droppykit/Scripts/droppykit" build --arch arm64
       - name: Logging build
         shell: bash {0}
         run: bash .github/playground/run.sh logging hatch/.build/Hatch.droplet
