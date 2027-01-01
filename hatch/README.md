@@ -33,9 +33,10 @@ A Droplet for [Droppy](https://getdroppy.app), built with
 2. Press Add a site and type an address. Open once shows a page without saving it.
 3. Set a shortcut in Droppy's Settings, under Shortcuts. None is set at first.
 
-Click in a page to type in it. While a page has the keyboard: Command-1 to Command-9 pick a site, Command-R
-reloads, Command-[ and Command-] go back and forward, Command with plus, minus
-or 0 changes the zoom, and Command-W closes Hatch.
+Click in a page to type in it. While a page has the keyboard, Command-1 to
+Command-9 pick a site, Command-R reloads, Command-[ and Command-] go back and
+forward, Command with plus, minus or 0 changes the zoom, and Command-W closes
+Hatch.
 
 These links work from other apps and scripts:
 
@@ -73,7 +74,9 @@ from Safari. Removing Hatch erases them. The exported file holds names and
 addresses, no logins.
 
 `network-client` loads your sites, `expanded-surface` shows them in the notch,
-and `global-shortcuts` is for the shortcut you choose.
+and `global-shortcuts` is for the shortcut you choose. When the notch closes on a
+pinned site, Hatch checks whether you had just clicked, and where the pointer is,
+to decide if the site should come back.
 
 ## License
 

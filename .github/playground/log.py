@@ -105,3 +105,7 @@ if sys.argv[1] in ("union", "takeover"):
 if sys.argv[1] == "takeover":
     ed("HatchDroplet.swift", [("Self.chrome.union(.outsideClickDismissal)", ".takeover")])
 ed("HatchDroplet.swift", [("        self.presentation = presentation\n", "        self.presentation = presentation\n        hatchDebug(\"presented, suppresses \\(expandedSurfaces[0].suppresses.rawValue) pinned=\\(model.settings.staysOpen)\")\n")])
+
+ed("Browser/SiteWebView.swift", [("    override func performKeyEquivalent(with event: NSEvent) -> Bool {\n", "    override func performKeyEquivalent(with event: NSEvent) -> Bool {\n        hatchDebug(\"equivalent \\(event.charactersIgnoringModifiers ?? \"\") focus=\\(hasKeyboardFocus) target=\\(NSApp.target(forAction: #selector(NSResponder.selectAll(_:))).map { String(describing: type(of: $0)) } ?? \"nil\")\")\n")])
+if sys.argv[1] == "direct":
+    ed("Browser/SiteWebView.swift", [("let action = Self.editingAction(for: key), NSApp.sendAction(action, to: nil, from: self)", "let action = Self.editingAction(for: key), NSApp.sendAction(action, to: self, from: self)")])

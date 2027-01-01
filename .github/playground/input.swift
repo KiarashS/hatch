@@ -13,6 +13,6 @@ case "move", "click":
     if a[1] == "click" { mouse(.leftMouseDown, end); mouse(.leftMouseUp, end) }
 case "scroll": for _ in 0..<5 { CGEvent(scrollWheelEvent2Source: source, units: .pixel, wheelCount: 1, wheel1: Int32(a[2])!, wheel2: 0, wheel3: 0)?.post(tap: .cghidEventTap); usleep(40000) }
 case "type": for u in a[2].utf16 { for down in [true, false] { let e = CGEvent(keyboardEventSource: source, virtualKey: 0, keyDown: down)!; var c = u; e.flags = []; e.keyboardSetUnicodeString(stringLength: 1, unicodeString: &c); e.post(tap: .cghidEventTap); usleep(30000) } }
-case "key": for down in [true, false] { let e = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(a[2])!, keyDown: down)!; e.flags = a.count > 3 ? .maskCommand : []; e.post(tap: .cghidEventTap); usleep(30000) }
+case "key": for down in [true, false] { let e = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(a[2])!, keyDown: down)!; e.flags = a.count > 3 ? (a[3] == "cmd" ? .maskCommand : .maskShift) : []; e.post(tap: .cghidEventTap); usleep(30000) }
 default: break
 }
