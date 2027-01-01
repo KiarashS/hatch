@@ -1,0 +1,18 @@
+"""A page that reports every event it receives, written to events.txt."""
+import http.server, sys
+PAGE = b"""<!doctype html><title>Event page</title><meta name=viewport content="width=device-width">
+<body style="margin:0;height:3000px;background:linear-gradient(#fec,#8cf)"><textarea id=t style="position:fixed;inset:0;width:100%;height:60%;font:24px sans-serif">box</textarea>
+<a id=a href="#clicked" style="position:fixed;bottom:0;left:0;right:0;height:35%;background:#264;color:#fff;font:30px sans-serif;display:block">link</a><script>
+let last={};function s(m){navigator.sendBeacon('/e',m)}
+for(const n of ['mousedown','mouseup','click','keydown','input','focus','blur','wheel','mousemove','mouseover'])addEventListener(n,e=>{
+ const now=Date.now();if(['mousemove','wheel','mouseover'].includes(n)&&now-(last[n]||0)<400)return;last[n]=now;
+ s(n+' target='+(e.target.id||e.target.nodeName||'window')+' key='+(e.key||'')+' at='+(e.clientX??'')+','+(e.clientY??'')+' value='+t.value)},true);
+s('loaded '+innerWidth+'x'+innerHeight+' focus='+document.hasFocus())</script>"""
+class H(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.send_response(200); self.send_header("Content-Type", "text/html"); self.end_headers(); self.wfile.write(PAGE)
+    def do_POST(self):
+        body = self.rfile.read(int(self.headers.get("Content-Length", 0))).decode()
+        open(sys.argv[1], "a").write(body + "\n"); self.send_response(204); self.end_headers()
+    def log_message(self, *a): pass
+http.server.ThreadingHTTPServer(("127.0.0.1", 8123), H).serve_forever()

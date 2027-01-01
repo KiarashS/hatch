@@ -79,6 +79,11 @@ public final class HatchDroplet: NSObject, ObservableObject, Droplet {
         )
         guard presentation != nil else { return false }
         model.didShow()
+        for delay in [0.0, 0.5, 1.5] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+                hatchDebug("keyboard after \(delay): \(host.shelf.requestKeyboardFocus()) expanded=\(host.shelf.isExpanded) solo=\(String(describing: host.shelf.soloWidgetID))")
+            }
+        }
         return true
     }
 
@@ -154,6 +159,7 @@ extension HatchDroplet: ShelfWidgetCompositionProviding {
                     split: ShelfWidgetModeSize(width: 210, contentHeight: 76),
                     header: .standard
                 ),
+                focusPolicy: .keyboardFocusable,
                 searchKeywords: ["web", "site", "browser"]
             )
         ]

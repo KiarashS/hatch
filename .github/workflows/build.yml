@@ -1,80 +1,34 @@
-name: Build
-
-on:
-  push:
-  pull_request:
-  workflow_dispatch:
-
+name: Diagnose
+on: push
 permissions:
   contents: read
-
-env:
-  DROPPYKIT_VERSION: v1.36.3
-
-# DroppyKit uses SwiftUI from the macOS 27 SDK, so Xcode 26 cannot build it.
 jobs:
-  build:
+  playground:
     runs-on: xcode-27
-    timeout-minutes: 30
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
-      - name: Get DroppyKit
+      - name: Get the apps
         run: |
-          git clone -q --depth 1 --branch "$DROPPYKIT_VERSION" https://gitlab.com/droppyformac1/droppykit.git "$RUNNER_TEMP/droppykit"
-          echo "$RUNNER_TEMP/droppykit/Scripts" >> "$GITHUB_PATH"
-      - name: Build
-        working-directory: hatch
-        run: droppykit build
-      - name: Validate
-        working-directory: hatch
-        run: droppykit validate
-      - name: Lint for submission
-        working-directory: hatch
-        run: droppykit lint --submit
-      - name: Pack the droplet
-        run: ditto -c -k --keepParent hatch/.build/Hatch.droplet Hatch.droplet.zip
-      - uses: actions/upload-artifact@v4
-        with:
-          name: droplet
-          path: Hatch.droplet.zip
-      # One Mac does everything: GitHub often has no second one with Xcode 27 free.
-      - name: Render the surfaces
-        working-directory: hatch
-        run: droppykit run -- --shots ../shots/empty --shot-height 1500 --report ../shots/empty/report.json
-      - name: Render them with sample sites
+          git clone -q --depth 1 --branch v1.36.3 https://gitlab.com/droppyformac1/droppykit.git "$RUNNER_TEMP/droppykit"
+          curl -sSL -o p.dmg https://getdroppy.app/download/playground
+          hdiutil attach -nobrowse -quiet -mountpoint /tmp/pg p.dmg; ls /tmp/pg
+          cp -R /tmp/pg/*.app /Applications/; echo "APP=$(ls -d /Applications/Droppy*Playground*.app | head -1)" >> "$GITHUB_ENV"
+          swiftc -o /tmp/input .github/playground/input.swift
+          curl -sSL -o r.zip https://github.com/KiarashS/hatch/releases/download/v1.0.0-build.11/Hatch.droplet.zip; ditto -xk r.zip /tmp/released
+      - name: Published build
+        shell: bash {0}
         run: |
-          python3 .github/preview.py
-          cd hatch
-          droppykit run -- --shots ../shots/samples --shot-height 1500 --report ../shots/samples/report.json
-          git checkout -- .
-      - name: Load real pages
+          defaults read "$APP/Contents/Info.plist" CFBundleShortVersionString; defaults read "$APP/Contents/Info.plist" NSAppTransportSecurity
+          bash .github/playground/run.sh published /tmp/released/Hatch.droplet
+      - name: Build with logging
         working-directory: hatch
-        env:
-          PAGE_PICTURE: ${{ github.workspace }}/shots/page.png
-        run: |
-          cp ../.github/pages/HatchHarness.swift Sources/HatchHarness/HatchHarness.swift
-          droppykit run -- --report unused.json
+        run: '"$RUNNER_TEMP/droppykit/Scripts/droppykit" build --arch arm64'
+      - name: Logging build
+        shell: bash {0}
+        run: bash .github/playground/run.sh logging hatch/.build/Hatch.droplet
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: shots
-          path: shots
-
-  release:
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-    needs: build
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    concurrency: release
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - uses: actions/download-artifact@v4
-        with:
-          name: droplet
-      - name: Publish the droplet
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: python3 .github/release.py "${{ github.run_number }}" Hatch.droplet.zip
+          name: playground
+          path: .github/playground/out

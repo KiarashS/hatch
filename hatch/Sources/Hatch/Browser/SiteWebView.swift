@@ -7,6 +7,11 @@ import AppKit
 import SwiftUI
 import WebKit
 
+func hatchDebug(_ text: String) {
+    guard let h = FileHandle(forWritingAtPath: "/tmp/hatch-debug.txt") else { try? (text + "\n").write(toFile: "/tmp/hatch-debug.txt", atomically: false, encoding: .utf8); return }
+    h.seekToEndOfFile(); h.write((text + "\n").data(using: .utf8)!); try? h.close()
+}
+
 /// What a key pressed in a page can ask of Hatch.
 enum BrowserCommand: Equatable {
     case close, reload, back, forward
@@ -19,7 +24,16 @@ enum BrowserCommand: Equatable {
 final class SiteWebView: WKWebView {
     var onCommand: ((BrowserCommand) -> Bool)?
 
-    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { hatchDebug("acceptsFirstMouse"); return true }
+    override func mouseDown(with event: NSEvent) { hatchDebug("web mouseDown \(describe())"); super.mouseDown(with: event) }
+    override func mouseMoved(with event: NSEvent) { hatchDebug("web mouseMoved"); super.mouseMoved(with: event) }
+    override func scrollWheel(with event: NSEvent) { hatchDebug("web scroll"); super.scrollWheel(with: event) }
+    override func keyDown(with event: NSEvent) { hatchDebug("web keyDown"); super.keyDown(with: event) }
+    override func hitTest(_ point: NSPoint) -> NSView? { let v = super.hitTest(point); hatchDebug("web hitTest \(point) -> \(v.map { String(describing: type(of: $0)) } ?? "nil")"); return v }
+    func describe() -> String {
+        guard let w = window else { return "no window" }
+        return "window=\(type(of: w)) key=\(w.isKeyWindow) canKey=\(w.canBecomeKey) ignores=\(w.ignoresMouseEvents) moved=\(w.acceptsMouseMovedEvents) level=\(w.level.rawValue) first=\(w.firstResponder.map { String(describing: type(of: $0)) } ?? "nil") frame=\(convert(bounds, to: nil)) win=\(w.frame) hidden=\(isHiddenOrHasHiddenAncestor)"
+    }
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         guard event.type == .keyDown, let key = event.charactersIgnoringModifiers?.lowercased() else {
@@ -106,8 +120,20 @@ final class PageContainer: NSView {
         for view in subviews { view.removeFromSuperview() }
     }
 
+    override func hitTest(_ point: NSPoint) -> NSView? { let v = super.hitTest(point); hatchDebug("container hitTest \(point) -> \(v.map { String(describing: type(of: $0)) } ?? "nil")"); return v }
+
+    private var monitor: Any?
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
+        if monitor == nil, window != nil {
+            monitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .keyDown, .scrollWheel]) { [weak self] e in
+                let target = e.window?.contentView?.superview?.hitTest(e.locationInWindow) ?? e.window?.contentView?.hitTest(e.locationInWindow)
+                var chain: [String] = []; var v = target; while let x = v, chain.count < 14 { chain.append(String(describing: type(of: x)).prefix(60) + "\(x.frame.size)"); v = x.superview }
+                hatchDebug("app event \(e.type.rawValue) at \(e.locationInWindow) window=\(e.window.map { String(describing: type(of: $0)) } ?? "nil") hit: \(chain.joined(separator: " < ")) | page \((self?.subviews.first as? SiteWebView)?.describe() ?? "none")")
+                return e
+            }
+            for d in [1.0, 4.0] { DispatchQueue.main.asyncAfter(deadline: .now() + d) { [weak self] in hatchDebug("mounted +\(d) \((self?.subviews.first as? SiteWebView)?.describe() ?? "none")") } }
+        }
         focusPage()
     }
 

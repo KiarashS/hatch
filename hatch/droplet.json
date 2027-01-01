@@ -13,12 +13,14 @@
   "capabilities": [
     "network-client",
     "expanded-surface",
-    "global-shortcuts"
+    "global-shortcuts",
+    "shelf-write"
   ],
   "capabilityReasons": {
     "network-client": "Loads the sites you add. Nothing else is contacted.",
     "expanded-surface": "Shows a site in the notch when you open one.",
-    "global-shortcuts": "Shows or hides Hatch with a shortcut you choose. None is set at first."
+    "global-shortcuts": "Shows or hides Hatch with a shortcut you choose. None is set at first.",
+    "shelf-write": "Lets you type in a page while it is open in the notch."
   },
   "surfaces": [
     "shelf-widget",
