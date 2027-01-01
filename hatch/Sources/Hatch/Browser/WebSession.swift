@@ -18,6 +18,7 @@ protocol WebSessionOwner: AnyObject {
     func dataStore(for site: Site) -> WKWebsiteDataStore
     func openExternally(_ url: URL)
     func perform(_ command: BrowserCommand) -> Bool
+    func pageDidFinish(_ session: WebSession)
     func downloadDidEnd(succeeded: Bool)
 }
 
@@ -41,6 +42,7 @@ final class WebSession: NSObject, ObservableObject {
     /// Where a sleeping page was: its history, form fields and scroll position.
     private var sleepingState: Any?
     private var sleepTask: Task<Void, Never>?
+    private var pauseTask: Task<Void, Never>?
     private var downloads: Set<WKDownload> = []
     private(set) var isVisible = false
 
@@ -62,13 +64,26 @@ final class WebSession: NSObject, ObservableObject {
         isVisible = true
         sleepTask?.cancel()
         sleepTask = nil
+        pauseTask?.cancel()
+        pauseTask = nil
         wake()
     }
 
     func hide() {
         guard isVisible else { return }
         isVisible = false
+        schedulePause()
         scheduleSleep()
+    }
+
+    private func schedulePause() {
+        guard owner?.settings.pausesWhenHidden == true else { return }
+        pauseTask = Task { [weak self] in
+            // A pinned site is away for a second and comes back.
+            do { try await Task.sleep(for: .seconds(1.5)) } catch { return }
+            guard let self, !self.isVisible else { return }
+            await self.page?.pauseAllMediaPlayback()
+        }
     }
 
     func wake() {
@@ -101,6 +116,8 @@ final class WebSession: NSObject, ObservableObject {
     func close() {
         sleepTask?.cancel()
         sleepTask = nil
+        pauseTask?.cancel()
+        pauseTask = nil
         for download in downloads { download.cancel { _ in } }
         downloads.removeAll()
         isVisible = false
@@ -192,6 +209,39 @@ final class WebSession: NSObject, ObservableObject {
         guard let popup else { return }
         release(popup)
         self.popup = nil
+    }
+
+    func focusPage() {
+        guard let page = popup ?? page else { return }
+        page.window?.makeFirstResponder(page)
+    }
+
+    /// Droppy answers Command-A before a page can, so it is in the menu.
+    func selectAll() {
+        focusPage()
+        (popup ?? page)?.selectAll(nil)
+    }
+
+    /// Selects the next match. `fromSelection` starts at the match that is
+    /// selected, for a word that is still being typed.
+    func find(_ words: String, backwards: Bool, fromSelection: Bool) async -> Bool {
+        guard let page = popup ?? page else { return false }
+        if fromSelection {
+            _ = try? await page.evaluateJavaScript(
+                "getSelection().rangeCount && getSelection().collapseToStart(); ''", in: nil, contentWorld: .defaultClient
+            )
+        }
+        let configuration = WKFindConfiguration()
+        configuration.backwards = backwards
+        return (try? await page.find(words, configuration: configuration))?.matchFound ?? false
+    }
+
+    /// The icons the page names, for its tile.
+    func iconLinks() async -> [SiteIconLink] {
+        guard let page,
+              let json = try? await page.evaluateJavaScript(SiteIcon.script, in: nil, contentWorld: .defaultClient) as? String
+        else { return [] }
+        return (try? JSONDecoder().decode([SiteIconLink].self, from: Data(json.utf8))) ?? []
     }
 
     /// The text on screen, for an AI app the user let read pages.
@@ -311,7 +361,9 @@ extension WebSession: WKNavigationDelegate {
     /// WebKit can go on reporting `isLoading` for a page it has put back
     /// after a sleep, so the end of the navigation counts as well.
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-        if webView === page { isLoading = false }
+        guard webView === page else { return }
+        isLoading = false
+        owner?.pageDidFinish(self)
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: any Error) {

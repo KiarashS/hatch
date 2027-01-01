@@ -33,6 +33,10 @@ struct HatchSettings: Codable, Equatable, Sendable {
     /// default browser.
     var opensNewWindowsInBrowser = true
     var blocksTrackers = false
+    var searchEngine = SearchEngine.google
+    var showsSiteIcons = true
+    /// Pauses what a site plays when it goes out of sight.
+    var pausesWhenHidden = false
     /// Minutes a hidden site stays loaded. 0 keeps it loaded.
     var sleepMinutes = 15
     /// Lets an AI app connected to Droppy read the page on screen.
@@ -54,6 +58,9 @@ struct HatchSettings: Codable, Equatable, Sendable {
         staysOpen = read(.staysOpen, fallback.staysOpen)
         opensNewWindowsInBrowser = read(.opensNewWindowsInBrowser, fallback.opensNewWindowsInBrowser)
         blocksTrackers = read(.blocksTrackers, fallback.blocksTrackers)
+        searchEngine = read(.searchEngine, fallback.searchEngine)
+        showsSiteIcons = read(.showsSiteIcons, fallback.showsSiteIcons)
+        pausesWhenHidden = read(.pausesWhenHidden, fallback.pausesWhenHidden)
         sleepMinutes = max(0, read(.sleepMinutes, fallback.sleepMinutes))
         allowsReadingPages = read(.allowsReadingPages, fallback.allowsReadingPages)
     }

@@ -101,6 +101,25 @@ struct HatchSettingsPane: View {
                         }
                     )
                 }
+                DropletControlRow(title: "Search with") {
+                    DropletLiquidMenuPicker(
+                        "Search with",
+                        selection: setting(\.searchEngine),
+                        options: SearchEngine.allCases.map {
+                            SettingsPickerOption(id: $0, title: $0.title, icon: "magnifyingglass")
+                        }
+                    )
+                }
+                DropletToggleRow(
+                    title: "Show site icons",
+                    subtitle: "Fetched from a site when you open it.",
+                    isOn: setting(\.showsSiteIcons)
+                )
+                DropletToggleRow(
+                    title: "Pause sound and video when hidden",
+                    subtitle: "Off, music goes on playing after you close Hatch.",
+                    isOn: setting(\.pausesWhenHidden)
+                )
                 DropletToggleRow(
                     title: "Open new windows in the browser",
                     subtitle: "A link to another site opens in your default browser.",

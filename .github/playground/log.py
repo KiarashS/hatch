@@ -26,7 +26,8 @@ ed("HatchTools.swift", [("""        case "toggle":
             hatchDebug("shelf opens: \\(shelfForTest?.open(revealing: Self.widgetID) ?? false)")
 """)])
 ed("Browser/HatchModel.swift", [("default: SiteLibrary())", """default: SiteLibrary(sites: [
-            Site(name: "Events", address: URL(string: "http://127.0.0.1:8123/")!, layout: .desktop)
+            Site(name: "Events", address: URL(string: "http://127.0.0.1:8123/")!, layout: .desktop),
+            Site(name: "Second", address: URL(string: "http://localhost:8123/second")!, layout: .desktop)
         ], profiles: [.personal]))""")])
 ed("HatchDroplet.swift", [
 ("        // The browser may have been opened again while this one was closing.\n",
@@ -47,7 +48,7 @@ ed("HatchDroplet.swift", [
         Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
                 guard let self, let shelf = self.host?.shelf else { return }
-                let now = "state expanded=\\(shelf.isExpanded) solo=\\(shelf.soloWidgetID?.rawValue ?? "nil") onScreen=\\(self.model.isOnScreen) \\(self.model.selectedSession?.page?.describe() ?? "no page")"
+                let now = "state expanded=\\(shelf.isExpanded) solo=\\(shelf.soloWidgetID?.rawValue ?? "nil") onScreen=\\(self.model.isOnScreen) site=\\(self.model.selectedSite?.name ?? "") bar=\\(String(describing: self.model.bar)) icons=\\(self.model.openSites.filter { self.model.icon(for: $0) != nil }.count) \\(self.model.selectedSession?.page?.describe() ?? "no page")"
                 if now != last { last = now; hatchDebug(now) }
             }
         }
@@ -95,17 +96,6 @@ func hatchDebug(_ text: String) {
 
 
 ed("HatchDroplet.swift", [("            FORWARD\n", "")])
-if sys.argv[1] == "noanchor":
-    ed("Browser/BrowserView.swift", [("                KeyboardArea()\n", "")])
-if sys.argv[1] == "marker":
-    ed("Browser/BrowserView.swift", [("                KeyboardArea()\n", "                Marker()\n"), ("/// What shows before the first paint of a page.\n", """struct Marker: NSViewRepresentable {
-    final class V: NSView { override func hitTest(_ p: NSPoint) -> NSView? { nil } }
-    func makeNSView(context: Context) -> V { let v = V(); v.setAccessibilityIdentifier("DroppyKit.KeyboardFocusAnchor"); return v }
-    func updateNSView(_ v: V, context: Context) {}
-}
-/// What shows before the first paint of a page.
-""")])
-
 if sys.argv[1] in ("union", "takeover"):
     ed("HatchDroplet.swift", [("        if reason == .userCollapsedShelf { reopenIfNobodyClosedIt() }\n", "")])
 if sys.argv[1] == "takeover":

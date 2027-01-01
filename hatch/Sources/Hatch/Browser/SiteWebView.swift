@@ -11,7 +11,8 @@ import WebKit
 enum BrowserCommand: Equatable {
     case close, reload, back, forward
     case zoomIn, zoomOut, actualSize
-    case selectSite(Int)
+    case selectSite(Int), nextSite, previousSite
+    case address, find
 }
 
 /// A web view that keeps the keys a browser is expected to have. Droppy runs
@@ -63,6 +64,10 @@ final class SiteWebView: WKWebView {
                 return true
             }
         }
+        if modifiers.subtracting(.shift) == .control, event.keyCode == Self.tabKey,
+           onCommand?(modifiers.contains(.shift) ? .previousSite : .nextSite) == true {
+            return true
+        }
         if modifiers == [.command, .shift] {
             // Command-plus is Shift-Command-equals on most keyboards.
             if key == "+" || key == "=", onCommand?(.zoomIn) == true { return true }
@@ -71,8 +76,10 @@ final class SiteWebView: WKWebView {
         return super.performKeyEquivalent(with: event)
     }
 
+    private static let tabKey: UInt16 = 48
+
     /// Whether the keyboard is in this page rather than in a field beside it.
-    private var hasKeyboardFocus: Bool {
+    fileprivate var hasKeyboardFocus: Bool {
         guard let responder = window?.firstResponder as? NSView else { return false }
         return responder === self || responder.isDescendant(of: self)
     }
@@ -81,6 +88,8 @@ final class SiteWebView: WKWebView {
         switch key {
         case "w": return .close
         case "r": return .reload
+        case "l": return .address
+        case "f": return .find
         case "[": return .back
         case "]": return .forward
         case "=", "+": return .zoomIn
@@ -128,6 +137,18 @@ struct SitePageView: NSViewRepresentable {
 final class PageContainer: NSView {
     private weak var page: SiteWebView?
 
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        // How Droppy finds a part of its notch that is typed in: a click there
+        // gives the notch the keyboard. DroppyKit's own `onDropletKeyPress`
+        // sets the same mark, and also takes the focus back on every key press
+        // unless a native text field has it, which a web page is not.
+        setAccessibilityIdentifier("DroppyKit.KeyboardFocusAnchor")
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { nil }
+
     func show(_ page: SiteWebView) {
         // The notch is always dark, but a page follows the system.
         page.appearance = NSApp.effectiveAppearance
@@ -144,8 +165,24 @@ final class PageContainer: NSView {
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
+        NotificationCenter.default.removeObserver(self, name: NSWindow.didBecomeKeyNotification, object: nil)
+        guard let window else { return }
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(windowBecameKey), name: NSWindow.didBecomeKeyNotification, object: window
+        )
         // Not now: AppKit is still going through the views it moved.
-        Task { [weak page] in page?.settle() }
+        Task { [weak self] in
+            guard let self, let page = self.page else { return }
+            page.settle()
+            self.focus(page)
+        }
+    }
+
+    /// The keyboard came back, after a menu or another app: the page has it
+    /// again unless something else was given it meanwhile.
+    @objc private func windowBecameKey() {
+        guard let page, window?.firstResponder === window else { return }
+        focus(page)
     }
 
     fileprivate func mount(_ page: SiteWebView) {
@@ -158,7 +195,7 @@ final class PageContainer: NSView {
     /// Puts the page first in line for keys. Whether the window has the
     /// keyboard at all is Droppy's decision.
     private func focus(_ page: SiteWebView) {
-        guard let window, !(window.firstResponder is NSText) else { return }
+        guard let window, page.superview === self, !page.hasKeyboardFocus, !(window.firstResponder is NSText) else { return }
         window.makeFirstResponder(page)
     }
 }

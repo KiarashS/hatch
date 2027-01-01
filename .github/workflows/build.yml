@@ -3,13 +3,26 @@ on: push
 permissions:
   contents: read
 jobs:
+  droplet:
+    runs-on: xcode-27
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - run: git clone -q --depth 1 --branch v1.36.3 https://gitlab.com/droppyformac1/droppykit.git "$RUNNER_TEMP/droppykit"; echo "$RUNNER_TEMP/droppykit/Scripts" >> "$GITHUB_PATH"
+      - run: droppykit build
+        working-directory: hatch
+      - run: ditto -c -k --keepParent hatch/.build/Hatch.droplet Hatch.droplet.zip
+      - uses: actions/upload-artifact@v4
+        with: {name: droplet, path: Hatch.droplet.zip}
+      - run: droppykit validate
+        working-directory: hatch
   playground:
     runs-on: xcode-27
     timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
-        variant: [plain, marker]
+        variant: [new]
     steps:
       - uses: actions/checkout@v4
       - run: sw_vers

@@ -40,7 +40,7 @@ struct HatchWidget: View {
             ForEach(model.library.sites.prefix(limit)) { site in
                 SiteTileButton(model: model, site: site) { open(site) } label: {
                     VStack(spacing: DroppySpacing.xs) {
-                        SiteTile(site: site, badge: model.badge(for: site))
+                        SiteTile(site: site, icon: model.icon(for: site), badge: model.badge(for: site))
                         if showsNames {
                             Text(verbatim: site.name)
                                 .font(.system(size: 11))
