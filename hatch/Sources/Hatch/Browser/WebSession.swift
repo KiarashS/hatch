@@ -303,7 +303,15 @@ extension WebSession: WKNavigationDelegate {
     func webView(_ webView: WKWebView, navigationResponse: WKNavigationResponse, didBecome download: WKDownload) { start(download) }
 
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
-        if webView === page { failure = nil }
+        guard webView === page else { return }
+        failure = nil
+        isLoading = true
+    }
+
+    /// WebKit can go on reporting `isLoading` for a page it has put back
+    /// after a sleep, so the end of the navigation counts as well.
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        if webView === page { isLoading = false }
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: any Error) {

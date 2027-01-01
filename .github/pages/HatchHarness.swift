@@ -78,7 +78,7 @@ struct PageCheck {
         let loaded = await wait { session.title == "Example Domains" && !session.isLoading }
         check("a page loads", loaded, "title=\(session.title) failure=\(session.failure ?? "none")")
         let text = (try? await session.readText(limit: 500)) ?? ""
-        check("its text can be read", text.contains("RFC 2606"), "characters=\(text.count)")
+        check("its text can be read", text.contains("documentation purposes"), "characters=\(text.count)")
         check("the page fills the browser", session.page?.frame.size == container.bounds.size)
 
         if let page = session.page, let image = try? await page.takeSnapshot(configuration: nil),
@@ -95,6 +95,16 @@ struct PageCheck {
         if let page = session.page { container.show(page) }
         let back = await wait { session.title == "Example Domains" && !session.isLoading }
         check("it comes back to the same page", back, "address=\(session.address?.absoluteString ?? "none")")
+        // WebKit reports some woken pages as loading for ever. Hatch must not.
+        var stuck = 0
+        for _ in 1...6 {
+            session.sleep()
+            session.wake()
+            if let page = session.page { container.show(page) }
+            try? await Task.sleep(for: .milliseconds(2500))
+            if session.isLoading { stuck += 1 }
+        }
+        check("no wake is left loading", stuck == 0, "stuck=\(stuck) of 6")
         let kept = await wait { await script(session, "document.cookie").contains("hatch=1") }
         check("it keeps its login", kept)
 
