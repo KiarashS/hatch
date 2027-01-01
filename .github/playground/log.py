@@ -75,6 +75,12 @@ func hatchDebug(_ text: String) {
         if window?.isKeyWindow != true { hatchFocus?("click while not key") }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { hatchDebug("web mouseDown after \\(self.describe())") }
     }
+    override func resignFirstResponder() -> Bool {
+        let r = super.resignFirstResponder()
+        hatchDebug("RESIGN \\(r) " + Thread.callStackSymbols.dropFirst().prefix(28).map { $0.split(separator: " ", maxSplits: 3).dropFirst().filter { !$0.hasPrefix("0x") }.joined(separator: " ").prefix(130) }.joined(separator: " <- "))
+        return r
+    }
+    override func becomeFirstResponder() -> Bool { let r = super.becomeFirstResponder(); hatchDebug("BECOME \\(r)"); return r }
     override func keyDown(with event: NSEvent) { hatchDebug("web keyDown \\(event.keyCode)"); super.keyDown(with: event) }
     override func flagsChanged(with event: NSEvent) { hatchDebug("web flags"); super.flagsChanged(with: event) }
     func describe() -> String {
@@ -109,3 +115,5 @@ ed("HatchDroplet.swift", [("        self.presentation = presentation\n", "      
 ed("Browser/SiteWebView.swift", [("    override func performKeyEquivalent(with event: NSEvent) -> Bool {\n", "    override func performKeyEquivalent(with event: NSEvent) -> Bool {\n        hatchDebug(\"equivalent \\(event.charactersIgnoringModifiers ?? \"\") focus=\\(hasKeyboardFocus) target=\\(NSApp.target(forAction: #selector(NSResponder.selectAll(_:))).map { String(describing: type(of: $0)) } ?? \"nil\")\")\n")])
 if sys.argv[1] == "direct":
     ed("Browser/SiteWebView.swift", [("let action = Self.editingAction(for: key), NSApp.sendAction(action, to: nil, from: self)", "let action = Self.editingAction(for: key), NSApp.sendAction(action, to: self, from: self)")])
+
+ed("Surfaces/SiteForm.swift", [("        .onAppear { isAddressFocused = editing == nil }\n", "        .onAppear { isAddressFocused = editing == nil }\n        .onChange(of: address) { hatchDebug(\"form address \\(address)\") }\n        .onChange(of: isAddressFocused) { hatchDebug(\"form focus \\(isAddressFocused)\") }\n")])
